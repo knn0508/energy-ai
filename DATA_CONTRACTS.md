@@ -43,6 +43,11 @@ occupancy_missing`. `day_part` is a pandas Categorical (categories = `DAY_PARTS`
 ## 4. Predictions — output of `src.models.predict`
 Feature frame + `baseline_kwh` (q=0.50), `upper_kwh` (q=0.85), `excess_kwh = max(0, energy_kwh - baseline_kwh)`,
 `anomaly_flag` (bool, `energy_kwh > upper_kwh`).
+Implemented (main, ml 48ccafd): pipeline entry `src.models.fit_and_predict(feat_df, feature_cols) -> (pred_df, model)`;
+adds `in_baseline_training` (False = hour excluded by the robust fit as suspected waste).
+**kWh rule:** a finding's kWh = Σ(energy_kwh − baseline_kwh) **signed** over its hours, NOT Σ`excess_kwh`
+(clipping at 0 turns noise into fake waste: 2025 non-work hours signed 2.6 MWh vs clipped 9.4 MWh).
+q85 coverage is 81.6 % on clean hours → never report single flagged hours as findings.
 
 ## 5. Findings — output of `src.anomaly.generate_findings(pred_df, max_rows=25)`
 Internal (English keys, `FINDING_FIELDS`):
