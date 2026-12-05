@@ -34,7 +34,10 @@ class ModelConfig:
     mad_k: float = 3.0              # drop hours with |residual| > k * MAD of their group
     mad_k_neg: float = 5.0          # looser threshold for negative residuals (outages/meter dips)
     oof_folds: int = 6              # residuals are computed out-of-fold ...
-    oof_block_days: int = 14         # ... over blocks of N days assigned round-robin (0 = contiguous folds)
+    oof_block_days: int = 14        # ... over blocks of N days assigned round-robin (0 = contiguous folds)
+    oof_n_estimators: int = 150     # screening models only need the shape, not the last 1 %
+    oof_learning_rate: float = 0.1
+    min_train_days: int = 14        # below this the robust screening is skipped (plain fit)
     min_mad_kwh: float = 1.0        # floor on MAD so flat groups don't trim everything
     imputed_weight: float = 0.0     # preprocess-imputed hours are not real measurements → skip
     max_drop_frac: float = 0.35     # safety: never drop more than this share of a group
@@ -49,7 +52,10 @@ class ModelConfig:
     group_cols: tuple = ("day_part", C.IS_WORKDAY)
 
     quantile_baseline: float = C.QUANTILE_BASELINE
-    quantile_upper: float = C.QUANTILE_UPPER
+    # Upper band: the nominal contract quantile is 0.85, but on 2025 leave-one-month-out CV a
+    # q=0.85 model covered only 81.6 % of clean hours (narrow out-of-sample). 0.88 is used so the
+    # EMPIRICAL coverage is ~85 % (see reports/model_performance.md).
+    quantile_upper: float = 0.88
 
     def lgb_params(self) -> dict:
         return dict(
