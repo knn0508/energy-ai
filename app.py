@@ -169,7 +169,8 @@ if len(structural):
         st.caption("Bütün dövr boyu sabit qalan artıq yük (başlanğıc/son kənarı yoxdur). Rəsmi tapıntılar "
                    "cədvəlinə və yuxarıdakı qənaət rəqəmlərinə **daxil deyil**; XLSX-in 'Detallar' vərəqindədir.")
         if s.get("structural_kwh") is not None:
-            st.metric("Struktur artıq yük (ölçülmüş dövr)", f"{fmt_num(s['structural_kwh'])} kVt·saat")
+            st.metric("Struktur artıq yük (ölçülmüş dövr)", f"{fmt_num(s['structural_kwh'])} kVt·saat",
+                      help=f"{s.get('n_structural', len(structural))} struktur tövsiyə")
         for _, r in structural.iterrows():
             st.markdown(
                 f"**{r['probable_cause']}** — {fmt_num(r['excess_kwh'])} kVt·saat · {r['day_part']} · "
