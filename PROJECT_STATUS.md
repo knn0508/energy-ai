@@ -16,3 +16,4 @@ Live per-agent status: `status.sh` (or the `monitor` tmux window). This file hol
 ## Integration log
 | time | merged branch | by | tests |
 |---|---|---|---|
+| 2026-12-05 23:30 | agent/features (143d697) | orchestrator | 12 passed |

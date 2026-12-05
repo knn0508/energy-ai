@@ -35,6 +35,10 @@ Matching rules (both bugs reproduced on the real file):
 Canonical columns + features. Minimum feature set: `hour, dow, month, is_weekend, is_workday,
 is_work_hour, cdh, hdh, temp_lag1..3, temp_roll3, temp_roll24, occupancy, occ_ratio,
 day_part` (+ anything justified). Same function for train and inference. Past-only windows.
+Implemented (7a8262c): `src.features.FEATURE_COLS` is the authoritative list — also `is_holiday_weekday,
+hours_since_work_start, prev_day_workday, temp_c, temp_day_mean_sofar, temp_day_max_sofar, occupied,
+occupancy_missing`. `day_part` is a pandas Categorical (categories = `DAY_PARTS`). `kwh_per_person` is in
+`ANALYSIS_ONLY_COLS` (uses the target) — never a model input.
 
 ## 4. Predictions — output of `src.models.predict`
 Feature frame + `baseline_kwh` (q=0.50), `upper_kwh` (q=0.85), `excess_kwh = max(0, energy_kwh - baseline_kwh)`,
