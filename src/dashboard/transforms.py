@@ -25,20 +25,45 @@ def ranked_findings(findings: pd.DataFrame, max_rows: int = C.MAX_FINDINGS) -> p
     """Findings in the exact row order of the official table (evidence required, kWh desc, ≤ max_rows)."""
     if findings is None or findings.empty:
         return pd.DataFrame(columns=C.FINDING_FIELDS)
-    f = findings.copy()
+    f = findings[~is_structural(findings)].copy()
     f["excess_kwh"] = pd.to_numeric(f["excess_kwh"], errors="coerce")
     f = f[f["evidence"].fillna("").astype(str).str.strip() != ""]
     f = f.sort_values("excess_kwh", ascending=False, kind="stable").head(min(max_rows, C.MAX_FINDINGS))
     return f.reset_index(drop=True)
 
 
+def is_structural(findings: pd.DataFrame) -> pd.Series:
+    """Rows with confidence 'struktur' (constant offset, not a finding — DATA_CONTRACTS §5).
+    Delegates to the pipeline exporter's definition when available (single source of truth)."""
+    try:
+        from src.pipeline.exporter import is_structural as _pipeline_is_structural
+    except ImportError:  # exporter without struktur support yet → same rule from the contract
+        _pipeline_is_structural = None
+    if _pipeline_is_structural is not None and findings is not None and "confidence" in findings:
+        return pd.Series(_pipeline_is_structural(findings), index=findings.index).astype(bool)
+    if findings is None or "confidence" not in findings:
+        return pd.Series(False, index=getattr(findings, "index", None), dtype=bool)
+    return findings["confidence"].fillna("").astype(str).map(C.normalize_label) == C.CONF_STRUCTURAL
+
+
+def structural_items(findings: pd.DataFrame) -> pd.DataFrame:
+    """Structural recommendations, largest kWh first. Never part of the official table or headline savings."""
+    if findings is None or findings.empty:
+        return pd.DataFrame(columns=C.FINDING_FIELDS)
+    f = findings[is_structural(findings)].copy()
+    f["excess_kwh"] = pd.to_numeric(f["excess_kwh"], errors="coerce")
+    return f.sort_values("excess_kwh", ascending=False, kind="stable").reset_index(drop=True)
+
+
 def official_table(findings: pd.DataFrame) -> pd.DataFrame:
-    """Official export table (exact EXPORT_COLUMNS), same row order as `ranked_findings`."""
+    """Official export table (exact EXPORT_COLUMNS), same row order as `ranked_findings` (no 'struktur' rows)."""
     return to_official_table(ranked_findings(findings))
 
 
 def export_bytes(findings: pd.DataFrame, kind: str) -> bytes:
-    """Bytes of the official export produced by the pipeline exporter. kind ∈ {'xlsx', 'csv'}."""
+    """Bytes of the official export produced by the pipeline exporter. kind ∈ {'xlsx', 'csv'}.
+    The full findings frame is passed: the exporter keeps 'struktur' rows out of the official sheet
+    and writes them to 'Detallar' (DATA_CONTRACTS §5)."""
     if kind not in ("xlsx", "csv"):
         raise ValueError(f"unsupported export kind: {kind}")
     with tempfile.TemporaryDirectory() as d:
@@ -108,3 +133,35 @@ def merged_warnings(pipeline_warnings, validation_warnings) -> list[str]:
             seen.add(key)
             out.append(str(w))
     return out
+
+
+def _hour_day_parts(hourly: pd.DataFrame) -> pd.Series:
+    """Day part of every hourly row: the pipeline's own `day_part` column when present,
+    else derived from the hour and workday flag (non-working days → 'qeyri-iş günü')."""
+    if "day_part" in hourly:
+        return hourly["day_part"].astype(str)
+    ts = pd.to_datetime(hourly[C.TIMESTAMP])
+    work = hourly[C.IS_WORKDAY].astype(bool) if C.IS_WORKDAY in hourly else pd.Series(ts.dt.dayofweek < 5,
+                                                                                         index=hourly.index)
+    dp = ts.dt.hour.map(C.hour_to_day_part)
+    return dp.where(work, C.DP_NONWORKDAY)
+
+
+def finding_hours_mask(hourly: pd.DataFrame, finding: pd.Series | dict) -> pd.Series:
+    """Hours a finding actually covers: inside [start_time, end_time] AND in its day part
+    ('bütün gün' = every hour of the window). A recurring finding spanning months therefore
+    marks only its nights / non-working days, not the whole window."""
+    ts = pd.to_datetime(hourly[C.TIMESTAMP])
+    m = (ts >= pd.Timestamp(finding["start_time"])) & (ts <= pd.Timestamp(finding["end_time"]))
+    dp = str(finding["day_part"])
+    if dp != C.DP_ALLDAY:
+        m &= _hour_day_parts(hourly) == dp
+    return m
+
+
+def findings_hours_mask(hourly: pd.DataFrame, findings: pd.DataFrame) -> pd.Series:
+    m = pd.Series(False, index=hourly.index)
+    if findings is not None:
+        for _, f in findings.iterrows():
+            m |= finding_hours_mask(hourly, f)
+    return m
