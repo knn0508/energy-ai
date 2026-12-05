@@ -160,3 +160,24 @@ def test_app_drilldown_on_selected_finding(monkeypatch):
     assert not at.exception, at.exception
     assert any("Tapıntı №1" in h.value for h in at.subheader)
     assert any("Sübut:" in m.value for m in at.markdown)
+
+
+def test_waste_by_azn_value():
+    s = waste_by(_hand_findings(), "category", "estimated_savings_azn")
+    assert s["x"] == 3.0  # all three hand rows, 1.0 AZN each
+    assert waste_by(_hand_findings(), "category", "missing_col").empty
+
+
+def test_app_savings_panel_uses_pipeline_text(monkeypatch):
+    from streamlit.testing.v1 import AppTest
+    from src.pipeline.reporting import assumptions_text
+    monkeypatch.setenv("ENERGY_DEMO_FIXTURE", "1")
+    at = AppTest.from_file(str(APP), default_timeout=60).run()
+    assert not at.exception, at.exception
+    assert any(h.value == "Qənaət" for h in at.subheader)
+    res = make_fixture_result()
+    shown = " ".join(m.value for m in at.markdown)
+    for line in assumptions_text(res.summary):
+        if not line.startswith("DİQQƏT"):
+            assert line.split(" — ")[0] in shown
+    assert any(m.label.startswith("İllik qənaət, AZN") and "AZN/il" in m.value for m in at.metric)
