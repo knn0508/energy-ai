@@ -92,6 +92,24 @@ of the baseline on injected hours. Start dates are fractions of the data period 
 
 All block scenarios meet the ≥ 70 % target (weakest: Oct workday block, 93.6 %).
 
+## Experiment: slow thermal-lag feature (6 Dec) — NOT adopted
+Question (EDA caveat): is part of the Aug–Sep "waste" just building thermal mass (late-summer
+cooling at the same outdoor temperature)? Added past-only rolling mean temperature over 72 h or 168 h to
+the 23 features. Reproduce: `python -m src.models.exp_thermal_lag data/raw/Dataset_2025_ENERGY_AI_HACKATHON_v2.xlsx /home/kanan/energy-ai/coord/handoff/data/eda_numbers.json <out.json>`.
+Signed residual Σ(actual − baseline) over workday 08–17 of each EDA window, ÷ EDA kWh:
+
+| variant | Jun–Jul | **Aug–Sep** | Apr–May | Nov 12–28 | Jan 21–31 | Aug 13–20 | clean CV(RMSE) / NMBE | upper cov. | **Oct +25 % block recovery** |
+|---|---|---|---|---|---|---|---|---|---|
+| base (current) | 0.96 | **1.20** | 1.07 | 1.14 | 0.96 | 1.19 | 14.97 % / −2.02 % | 84.6 % | **93.6 %** |
+| + temp_roll72 | 0.97 | 1.14 | 1.04 | 1.08 | 0.91 | 1.17 | 15.17 % / −1.81 % | 84.8 % | 68.6 % |
+| + temp_roll168 | 0.97 | 1.18 | 1.08 | 1.13 | 0.93 | 1.17 | 13.90 % / −1.56 % | 85.3 % | 52.0 % |
+
+Other injections (night plateaus, Feb/Jun/Aug workday blocks) stay 96–104 % in all variants.
+September out-of-sample NMBE stays +14.6…+14.8 % in all three. **Conclusion:** thermal lag explains
+little of Aug–Sep (block falls only 1.20 → 1.14–1.18×), but a slow feature lets the model recognise
+individual weeks and absorb a 3-week waste block (Oct recovery falls below the 70 % target). Kept out.
+The comparison above uses EDA kWh only as a reference point; nothing was tuned to it.
+
 ## Known limitations
 - **Waste present in (nearly) the whole period is invisible to any baseline fitted on that period**
   (last row). It becomes "normal". Mitigation: `reference_baseline()` (q20 of comparable hours, same
