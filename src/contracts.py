@@ -25,8 +25,28 @@ COLUMN_ALIASES: dict[str, list[str]] = {
     "hour_type": ["iş / qeyri-iş saatı", "iş saatı", "work hour", "hour_type"],
     "note": ["qeyd", "note", "comment"],
 }
+# Resolution order for column mapping. Each raw column is claimed by at most ONE key, first
+# key in this order wins. Specific keys go before generic ones because aliases collide on the
+# real file: "saat" ⊂ "kVt·saat" and "İş / qeyri-iş saatı"; "gün" ⊂ "İş / qeyri-iş günü".
+ALIAS_RESOLUTION_ORDER = ["datetime", "day_type", "hour_type", ENERGY, TEMP, OCCUPANCY, "note", "date", "hour"]
+
+
+def normalize_label(s: object) -> str:
+    """Normalise a header or categorical cell for matching.
+
+    Python's str.lower() maps 'İ' to 'i' + U+0307 (combining dot), so 'İş günü'.lower() != 'iş günü'.
+    Always compare labels/values through this function, never through bare .lower().
+    """
+    t = str(s).replace("İ", "i").replace("̇", "").lower()
+    return " ".join(t.split())
+
+
+# Categorical values, compared by EXACT equality after normalize_label() (not substring:
+# "qeyri-iş günü" contains "iş günü").
 WORKDAY_VALUES = {"iş günü", "workday", "working day", "1", "true", "yes"}
 NONWORKDAY_VALUES = {"qeyri-iş günü", "non-working day", "weekend", "holiday", "0", "false", "no"}
+WORK_HOUR_VALUES = {"iş saatı", "work hour", "working hour", "1", "true", "yes"}
+NONWORK_HOUR_VALUES = {"qeyri-iş saatı", "qeyri-iş günü", "non-working hour", "0", "false", "no"}
 
 # ── Building constants (defaults; config may override)
 BASE_TEMP_C = 18.0

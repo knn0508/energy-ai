@@ -11,6 +11,15 @@ The hidden file may be CSV, have a different header row, slightly different name
 `loader.load_dataset()` must detect the header row and map columns by fuzzy/keyword matching
 (see `COLUMN_ALIASES`) and fail with a clear message listing what it could not map.
 
+Verified on the real file (5 Dec): 8 760 rows, header at 0-based row 9, `Tarix`/`Saat` are strings,
+`Qeyd` is empty, occupancy is int (2…1380), 240 workdays / 125 non-workdays (→ ~21 weekday holidays).
+Matching rules (both bugs reproduced on the real file):
+- Normalise every header/cell with `contracts.normalize_label()` — bare `.lower()` turns `İ` into `i̇`.
+- Resolve columns in `ALIAS_RESOLUTION_ORDER`; each raw column is claimed once (substring aliases
+  collide: `saat` ⊂ `kVt·saat`, `gün` ⊂ `İş / qeyri-iş günü`).
+- Day/hour-type values: exact match against `WORKDAY_VALUES` / `NONWORKDAY_VALUES` /
+  `WORK_HOUR_VALUES` / `NONWORK_HOUR_VALUES`, never substring.
+
 ## 2. Canonical hourly frame — output of `src.data` (`CANON_COLS`)
 | column | dtype | note |
 |---|---|---|
