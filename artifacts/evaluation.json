@@ -59,6 +59,9 @@
     "mad_k_neg": 5.0,
     "oof_folds": 6,
     "oof_block_days": 14,
+    "oof_n_estimators": 150,
+    "oof_learning_rate": 0.1,
+    "min_train_days": 14,
     "min_mad_kwh": 1.0,
     "imputed_weight": 0.0,
     "max_drop_frac": 0.35,
@@ -74,279 +77,279 @@
       "is_workday"
     ],
     "quantile_baseline": 0.5,
-    "quantile_upper": 0.85
+    "quantile_upper": 0.88
   },
-  "fit_seconds_full": 8.43,
+  "fit_seconds_full": 4.86,
   "robust_history": [
     {
       "round": 1,
-      "kept": 7992,
-      "dropped": 768,
-      "changed": 768,
+      "kept": 7942,
+      "dropped": 818,
+      "changed": 818,
       "day_groups": {
         "axşam|True": {
           "days": 240,
-          "median_ratio": 0.9829,
-          "mad": 0.0271,
-          "dropped_days": 11
+          "median_ratio": 0.981,
+          "mad": 0.0239,
+          "dropped_days": 22
         },
         "gecə|True": {
           "days": 240,
-          "median_ratio": 0.9706,
-          "mad": 0.0329,
-          "dropped_days": 27
+          "median_ratio": 0.9715,
+          "mad": 0.034,
+          "dropped_days": 24
         },
         "iş saatları|True": {
           "days": 240,
-          "median_ratio": 0.9071,
-          "mad": 0.1074,
-          "dropped_days": 36
+          "median_ratio": 0.9122,
+          "mad": 0.1218,
+          "dropped_days": 21
         },
         "qeyri-iş günü|False": {
           "days": 125,
-          "median_ratio": 0.9867,
-          "mad": 0.0277,
-          "dropped_days": 6
+          "median_ratio": 0.9868,
+          "mad": 0.0215,
+          "dropped_days": 12
         },
         "səhər tezdən|True": {
           "days": 240,
-          "median_ratio": 0.9608,
-          "mad": 0.0511,
-          "dropped_days": 14
+          "median_ratio": 0.9643,
+          "mad": 0.0447,
+          "dropped_days": 18
         }
       }
     },
     {
       "round": 2,
-      "kept": 7384,
-      "dropped": 1376,
-      "changed": 672,
+      "kept": 7406,
+      "dropped": 1354,
+      "changed": 800,
       "day_groups": {
         "axşam|True": {
           "days": 240,
-          "median_ratio": 0.9835,
-          "mad": 0.0245,
-          "dropped_days": 12
-        },
-        "gecə|True": {
-          "days": 240,
-          "median_ratio": 0.9789,
-          "mad": 0.0335,
-          "dropped_days": 27
-        },
-        "iş saatları|True": {
-          "days": 240,
-          "median_ratio": 0.9485,
-          "mad": 0.0538,
-          "dropped_days": 77
-        },
-        "qeyri-iş günü|False": {
-          "days": 125,
-          "median_ratio": 0.9865,
-          "mad": 0.0184,
-          "dropped_days": 13
-        },
-        "səhər tezdən|True": {
-          "days": 240,
-          "median_ratio": 0.9676,
-          "mad": 0.0411,
-          "dropped_days": 22
-        }
-      }
-    },
-    {
-      "round": 3,
-      "kept": 7140,
-      "dropped": 1620,
-      "changed": 416,
-      "day_groups": {
-        "axşam|True": {
-          "days": 240,
-          "median_ratio": 0.9883,
-          "mad": 0.0218,
+          "median_ratio": 0.9816,
+          "mad": 0.024,
           "dropped_days": 18
         },
         "gecə|True": {
           "days": 240,
-          "median_ratio": 0.9787,
-          "mad": 0.031,
-          "dropped_days": 29
+          "median_ratio": 0.9789,
+          "mad": 0.0308,
+          "dropped_days": 32
         },
         "iş saatları|True": {
           "days": 240,
-          "median_ratio": 0.9864,
-          "mad": 0.0301,
-          "dropped_days": 98
+          "median_ratio": 0.9278,
+          "mad": 0.0662,
+          "dropped_days": 72
         },
         "qeyri-iş günü|False": {
           "days": 125,
-          "median_ratio": 0.9907,
-          "mad": 0.015,
-          "dropped_days": 12
-        },
-        "səhər tezdən|True": {
-          "days": 240,
-          "median_ratio": 0.9722,
-          "mad": 0.0374,
-          "dropped_days": 28
-        }
-      }
-    },
-    {
-      "round": 4,
-      "kept": 7260,
-      "dropped": 1500,
-      "changed": 190,
-      "day_groups": {
-        "axşam|True": {
-          "days": 240,
-          "median_ratio": 0.9849,
-          "mad": 0.0266,
-          "dropped_days": 11
-        },
-        "gecə|True": {
-          "days": 240,
-          "median_ratio": 0.9788,
-          "mad": 0.0325,
-          "dropped_days": 28
-        },
-        "iş saatları|True": {
-          "days": 240,
-          "median_ratio": 1.0058,
-          "mad": 0.0318,
-          "dropped_days": 91
-        },
-        "qeyri-iş günü|False": {
-          "days": 125,
-          "median_ratio": 0.9914,
-          "mad": 0.0155,
+          "median_ratio": 0.9896,
+          "mad": 0.0169,
           "dropped_days": 12
         },
         "səhər tezdən|True": {
           "days": 240,
           "median_ratio": 0.9728,
-          "mad": 0.0396,
-          "dropped_days": 24
+          "mad": 0.043,
+          "dropped_days": 18
+        }
+      }
+    },
+    {
+      "round": 3,
+      "kept": 7178,
+      "dropped": 1582,
+      "changed": 372,
+      "day_groups": {
+        "axşam|True": {
+          "days": 240,
+          "median_ratio": 0.9816,
+          "mad": 0.0244,
+          "dropped_days": 19
+        },
+        "gecə|True": {
+          "days": 240,
+          "median_ratio": 0.979,
+          "mad": 0.0271,
+          "dropped_days": 37
+        },
+        "iş saatları|True": {
+          "days": 240,
+          "median_ratio": 0.9834,
+          "mad": 0.0331,
+          "dropped_days": 91
+        },
+        "qeyri-iş günü|False": {
+          "days": 125,
+          "median_ratio": 0.9887,
+          "mad": 0.015,
+          "dropped_days": 12
+        },
+        "səhər tezdən|True": {
+          "days": 240,
+          "median_ratio": 0.9703,
+          "mad": 0.0442,
+          "dropped_days": 19
+        }
+      }
+    },
+    {
+      "round": 4,
+      "kept": 7122,
+      "dropped": 1638,
+      "changed": 316,
+      "day_groups": {
+        "axşam|True": {
+          "days": 240,
+          "median_ratio": 0.9852,
+          "mad": 0.0196,
+          "dropped_days": 25
+        },
+        "gecə|True": {
+          "days": 240,
+          "median_ratio": 0.9835,
+          "mad": 0.033,
+          "dropped_days": 28
+        },
+        "iş saatları|True": {
+          "days": 240,
+          "median_ratio": 0.9958,
+          "mad": 0.0238,
+          "dropped_days": 102
+        },
+        "qeyri-iş günü|False": {
+          "days": 125,
+          "median_ratio": 0.9923,
+          "mad": 0.0186,
+          "dropped_days": 11
+        },
+        "səhər tezdən|True": {
+          "days": 240,
+          "median_ratio": 0.9703,
+          "mad": 0.0446,
+          "dropped_days": 18
         }
       }
     }
   ],
   "in_sample": {
     "n": 8760,
-    "mae": 13.514,
-    "rmse": 32.433,
-    "cv_rmse_pct": 23.678,
-    "nmbe_pct": 6.633
+    "mae": 13.823,
+    "rmse": 33.146,
+    "cv_rmse_pct": 24.198,
+    "nmbe_pct": 7.058
   },
   "cv_month_robust": {
     "block": "M",
     "n_blocks": 12,
-    "seconds": 98.1,
+    "seconds": 54.2,
     "all_hours": {
       "n": 8760,
-      "mae": 15.494,
-      "rmse": 35.059,
-      "cv_rmse_pct": 25.595,
-      "nmbe_pct": 5.841
+      "mae": 15.763,
+      "rmse": 35.258,
+      "cv_rmse_pct": 25.741,
+      "nmbe_pct": 5.488
     },
-    "pinball_q50": 7.747,
-    "pinball_q85": 7.287,
-    "coverage_q85_all": 0.715,
+    "pinball_q50": 7.881,
+    "pinball_q85": 6.953,
+    "coverage_q85_all": 0.7421,
     "per_block": {
       "2025-01": {
         "n": 744,
-        "mae": 13.99,
-        "rmse": 29.0,
-        "cv_rmse_pct": 20.87,
-        "nmbe_pct": 7.95
+        "mae": 14.02,
+        "rmse": 28.97,
+        "cv_rmse_pct": 20.85,
+        "nmbe_pct": 7.97
       },
       "2025-02": {
         "n": 672,
-        "mae": 9.14,
-        "rmse": 15.62,
-        "cv_rmse_pct": 11.79,
-        "nmbe_pct": 1.07
+        "mae": 9.13,
+        "rmse": 15.48,
+        "cv_rmse_pct": 11.69,
+        "nmbe_pct": 1.38
       },
       "2025-03": {
         "n": 744,
-        "mae": 7.05,
-        "rmse": 13.13,
-        "cv_rmse_pct": 14.59,
-        "nmbe_pct": -2.91
+        "mae": 7.01,
+        "rmse": 13.22,
+        "cv_rmse_pct": 14.7,
+        "nmbe_pct": -3.03
       },
       "2025-04": {
         "n": 720,
-        "mae": 19.11,
-        "rmse": 39.17,
-        "cv_rmse_pct": 30.89,
-        "nmbe_pct": 12.79
+        "mae": 18.86,
+        "rmse": 38.83,
+        "cv_rmse_pct": 30.62,
+        "nmbe_pct": 12.62
       },
       "2025-05": {
         "n": 744,
-        "mae": 12.05,
-        "rmse": 23.32,
-        "cv_rmse_pct": 19.27,
-        "nmbe_pct": -5.28
+        "mae": 13.18,
+        "rmse": 25.68,
+        "cv_rmse_pct": 21.22,
+        "nmbe_pct": -6.32
       },
       "2025-06": {
         "n": 720,
-        "mae": 14.28,
-        "rmse": 32.92,
-        "cv_rmse_pct": 22.56,
-        "nmbe_pct": 4.02
+        "mae": 14.03,
+        "rmse": 32.54,
+        "cv_rmse_pct": 22.3,
+        "nmbe_pct": 3.96
       },
       "2025-07": {
         "n": 744,
-        "mae": 32.2,
-        "rmse": 70.58,
-        "cv_rmse_pct": 34.37,
-        "nmbe_pct": 14.03
+        "mae": 32.25,
+        "rmse": 70.31,
+        "cv_rmse_pct": 34.24,
+        "nmbe_pct": 13.99
       },
       "2025-08": {
         "n": 744,
-        "mae": 16.39,
-        "rmse": 34.39,
-        "cv_rmse_pct": 20.72,
-        "nmbe_pct": 6.9
+        "mae": 15.92,
+        "rmse": 33.26,
+        "cv_rmse_pct": 20.04,
+        "nmbe_pct": 6.51
       },
       "2025-09": {
         "n": 720,
-        "mae": 25.33,
-        "rmse": 47.9,
-        "cv_rmse_pct": 32.19,
-        "nmbe_pct": 14.84
+        "mae": 25.14,
+        "rmse": 47.37,
+        "cv_rmse_pct": 31.84,
+        "nmbe_pct": 14.8
       },
       "2025-10": {
         "n": 744,
-        "mae": 10.33,
-        "rmse": 18.93,
-        "cv_rmse_pct": 16.38,
-        "nmbe_pct": -5.96
+        "mae": 13.48,
+        "rmse": 25.5,
+        "cv_rmse_pct": 22.07,
+        "nmbe_pct": -9.31
       },
       "2025-11": {
         "n": 720,
-        "mae": 17.74,
-        "rmse": 35.95,
-        "cv_rmse_pct": 30.0,
-        "nmbe_pct": 13.23
+        "mae": 17.6,
+        "rmse": 35.49,
+        "cv_rmse_pct": 29.62,
+        "nmbe_pct": 13.08
       },
       "2025-12": {
         "n": 744,
-        "mae": 8.18,
-        "rmse": 13.62,
-        "cv_rmse_pct": 10.28,
-        "nmbe_pct": -0.33
+        "mae": 8.29,
+        "rmse": 13.81,
+        "cv_rmse_pct": 10.42,
+        "nmbe_pct": -0.06
       }
     },
     "clean_hours": {
-      "n": 7260,
-      "mae": 7.633,
-      "rmse": 14.983,
-      "cv_rmse_pct": 13.808,
-      "nmbe_pct": -1.076
+      "n": 7122,
+      "mae": 7.682,
+      "rmse": 15.634,
+      "cv_rmse_pct": 14.966,
+      "nmbe_pct": -2.021
     },
-    "coverage_q85_clean": 0.8156,
-    "coverage_q50_clean": 0.5138
+    "coverage_q85_clean": 0.8455,
+    "coverage_q50_clean": 0.5279
   },
   "cv_month_plain": {
     "block": "M",
@@ -360,8 +363,8 @@
       "nmbe_pct": 2.107
     },
     "pinball_q50": 8.579,
-    "pinball_q85": 6.382,
-    "coverage_q85_all": 0.7549,
+    "pinball_q85": 5.737,
+    "coverage_q85_all": 0.7886,
     "per_block": {
       "2025-01": {
         "n": 744,
@@ -449,79 +452,79 @@
       }
     },
     "clean_hours": {
-      "n": 7260,
-      "mae": 10.777,
-      "rmse": 23.733,
-      "cv_rmse_pct": 21.872,
-      "nmbe_pct": -5.595
+      "n": 7122,
+      "mae": 10.466,
+      "rmse": 23.461,
+      "cv_rmse_pct": 22.458,
+      "nmbe_pct": -6.224
     },
-    "coverage_q85_clean": 0.8472,
-    "coverage_q50_clean": 0.5705
+    "coverage_q85_clean": 0.8815,
+    "coverage_q50_clean": 0.5767
   },
   "reference_disagreement": {
     "non-workday | axşam": {
       "hours": 625,
       "mean_energy": 45.26,
-      "mean_baseline": 44.86,
+      "mean_baseline": 44.9,
       "mean_reference": 41.6,
-      "mean_gap": 3.26,
-      "gap_pct_of_reference": 7.83
+      "mean_gap": 3.3,
+      "gap_pct_of_reference": 7.93
     },
     "non-workday | gecə": {
       "hours": 750,
       "mean_energy": 46.15,
       "mean_baseline": 45.75,
       "mean_reference": 41.3,
-      "mean_gap": 4.45,
-      "gap_pct_of_reference": 10.78
+      "mean_gap": 4.44,
+      "gap_pct_of_reference": 10.76
     },
     "non-workday | iş saatları": {
       "hours": 1250,
       "mean_energy": 45.22,
-      "mean_baseline": 44.87,
+      "mean_baseline": 44.9,
       "mean_reference": 41.65,
-      "mean_gap": 3.22,
-      "gap_pct_of_reference": 7.72
+      "mean_gap": 3.24,
+      "gap_pct_of_reference": 7.78
     },
     "non-workday | səhər tezdən": {
       "hours": 375,
       "mean_energy": 45.97,
-      "mean_baseline": 45.66,
+      "mean_baseline": 45.58,
       "mean_reference": 41.7,
-      "mean_gap": 3.97,
-      "gap_pct_of_reference": 9.51
+      "mean_gap": 3.89,
+      "gap_pct_of_reference": 9.32
     },
     "workday | axşam": {
       "hours": 1200,
       "mean_energy": 78.57,
-      "mean_baseline": 78.3,
+      "mean_baseline": 78.23,
       "mean_reference": 74.35,
-      "mean_gap": 3.95,
-      "gap_pct_of_reference": 5.32
+      "mean_gap": 3.88,
+      "gap_pct_of_reference": 5.22
     },
     "workday | gecə": {
       "hours": 1440,
       "mean_energy": 40.06,
-      "mean_baseline": 39.54,
+      "mean_baseline": 39.56,
       "mean_reference": 36.88,
-      "mean_gap": 2.65,
-      "gap_pct_of_reference": 7.2
+      "mean_gap": 2.67,
+      "gap_pct_of_reference": 7.25
     },
     "workday | iş saatları": {
       "hours": 2400,
       "mean_energy": 367.64,
-      "mean_baseline": 335.56,
+      "mean_baseline": 333.42,
       "mean_reference": 325.38,
-      "mean_gap": 10.18,
-      "gap_pct_of_reference": 3.13
+      "mean_gap": 8.04,
+      "gap_pct_of_reference": 2.47
     },
     "workday | səhər tezdən": {
       "hours": 720,
       "mean_energy": 40.2,
-      "mean_baseline": 39.62,
+      "mean_baseline": 39.73,
       "mean_reference": 36.81,
-      "mean_gap": 2.81,
-      "gap_pct_of_reference": 7.62
+      "mean_gap": 2.92,
+      "gap_pct_of_reference": 7.94
     }
   },
   "injection": [
@@ -536,7 +539,7 @@
       "plain": {
         "absorbed_kwh_per_h": 7.94,
         "recovered_pct": 80.2,
-        "flagged_pct": 48.8
+        "flagged_pct": 45.2
       },
       "robust": {
         "absorbed_kwh_per_h": -0.95,
@@ -555,11 +558,11 @@
       "plain": {
         "absorbed_kwh_per_h": 13.33,
         "recovered_pct": 66.7,
-        "flagged_pct": 42.3
+        "flagged_pct": 38.7
       },
       "robust": {
-        "absorbed_kwh_per_h": -0.5,
-        "recovered_pct": 101.2,
+        "absorbed_kwh_per_h": -0.46,
+        "recovered_pct": 101.1,
         "flagged_pct": 100.0
       }
     },
@@ -574,11 +577,11 @@
       "plain": {
         "absorbed_kwh_per_h": 15.1,
         "recovered_pct": 62.2,
-        "flagged_pct": 39.3
+        "flagged_pct": 36.3
       },
       "robust": {
-        "absorbed_kwh_per_h": -0.6,
-        "recovered_pct": 101.5,
+        "absorbed_kwh_per_h": -0.67,
+        "recovered_pct": 101.7,
         "flagged_pct": 100.0
       }
     },
@@ -593,11 +596,11 @@
       "plain": {
         "absorbed_kwh_per_h": 22.26,
         "recovered_pct": 44.3,
-        "flagged_pct": 31.0
+        "flagged_pct": 26.8
       },
       "robust": {
-        "absorbed_kwh_per_h": 1.04,
-        "recovered_pct": 97.4,
+        "absorbed_kwh_per_h": 0.91,
+        "recovered_pct": 97.7,
         "flagged_pct": 100.0
       }
     },
@@ -612,11 +615,11 @@
       "plain": {
         "absorbed_kwh_per_h": 19.78,
         "recovered_pct": 50.5,
-        "flagged_pct": 33.5
+        "flagged_pct": 28.0
       },
       "robust": {
-        "absorbed_kwh_per_h": 0.19,
-        "recovered_pct": 99.5,
+        "absorbed_kwh_per_h": 0.29,
+        "recovered_pct": 99.3,
         "flagged_pct": 100.0
       }
     },
@@ -633,11 +636,11 @@
       "plain": {
         "absorbed_kwh_per_h": 25.88,
         "recovered_pct": 35.3,
-        "flagged_pct": 31.0
+        "flagged_pct": 25.6
       },
       "robust": {
-        "absorbed_kwh_per_h": -0.13,
-        "recovered_pct": 100.3,
+        "absorbed_kwh_per_h": -0.14,
+        "recovered_pct": 100.4,
         "flagged_pct": 100.0
       }
     },
@@ -654,12 +657,12 @@
       "plain": {
         "absorbed_kwh_per_h": 33.0,
         "recovered_pct": 57.1,
-        "flagged_pct": 33.5
+        "flagged_pct": 28.5
       },
       "robust": {
-        "absorbed_kwh_per_h": -2.81,
-        "recovered_pct": 103.7,
-        "flagged_pct": 95.5
+        "absorbed_kwh_per_h": 0.19,
+        "recovered_pct": 99.8,
+        "flagged_pct": 95.0
       }
     },
     {
@@ -675,12 +678,12 @@
       "plain": {
         "absorbed_kwh_per_h": 29.03,
         "recovered_pct": 78.9,
-        "flagged_pct": 36.1
+        "flagged_pct": 28.9
       },
       "robust": {
-        "absorbed_kwh_per_h": 2.24,
-        "recovered_pct": 98.4,
-        "flagged_pct": 98.9
+        "absorbed_kwh_per_h": 2.64,
+        "recovered_pct": 98.1,
+        "flagged_pct": 99.4
       }
     },
     {
@@ -696,12 +699,12 @@
       "plain": {
         "absorbed_kwh_per_h": 41.25,
         "recovered_pct": 40.9,
-        "flagged_pct": 25.3
+        "flagged_pct": 20.7
       },
       "robust": {
-        "absorbed_kwh_per_h": 19.81,
-        "recovered_pct": 71.6,
-        "flagged_pct": 72.7
+        "absorbed_kwh_per_h": 4.46,
+        "recovered_pct": 93.6,
+        "flagged_pct": 88.0
       }
     },
     {
@@ -717,11 +720,11 @@
       "plain": {
         "absorbed_kwh_per_h": 53.23,
         "recovered_pct": 51.9,
-        "flagged_pct": 31.7
+        "flagged_pct": 23.3
       },
       "robust": {
-        "absorbed_kwh_per_h": -6.65,
-        "recovered_pct": 106.0,
+        "absorbed_kwh_per_h": 0.67,
+        "recovered_pct": 99.4,
         "flagged_pct": 100.0
       }
     },
@@ -736,12 +739,12 @@
       "plain": {
         "absorbed_kwh_per_h": 39.91,
         "recovered_pct": 0.2,
-        "flagged_pct": 15.5
+        "flagged_pct": 12.1
       },
       "robust": {
-        "absorbed_kwh_per_h": 40.05,
-        "recovered_pct": -0.1,
-        "flagged_pct": 18.4
+        "absorbed_kwh_per_h": 40.13,
+        "recovered_pct": -0.3,
+        "flagged_pct": 15.0
       }
     }
   ]
