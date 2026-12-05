@@ -28,7 +28,7 @@ class Event:
     n_hi: int
     z_max: float
     parts: list[str] = field(default_factory=list)  # constituent day parts (for "bütün gün")
-    piece: tuple | None = None  # (i, n, parent_start, parent_end, parent_kwh) when split from a long run
+    structural: bool = False   # rule run without event edges (constant pattern over the period)
 
     @property
     def rel(self) -> float:
@@ -130,16 +130,12 @@ def aggregate(seg: pd.DataFrame, cfg: dict, total_kwh: float) -> list[Event]:
             if kwh < min_kwh or base <= 0 or kwh / base < cfg["min_run_rel"]:
                 continue
             ev = _event(rs, dp, src)
-            span = (ev.end - ev.start).total_seconds() / 86400
-            if span <= cfg["split_long_days"]:
-                events.append(ev)
-                continue
-            groups = [g for _, g in rs.groupby(rs["start"].dt.to_period("M"), sort=True)]
-            pieces = [_event(g, dp, src) for g in groups]
-            pieces = [p for p in pieces if p.kwh > 0 and p.n_hi > 0]
-            for i, p in enumerate(pieces):
-                p.piece = (i + 1, len(pieces), ev.start, ev.end, ev.kwh)
-            events.extend(pieces)
+            if src == "rule":
+                avail = seq[seq["n_valid"] > 0]
+                period = (avail["end"].max() - avail["start"].min()).total_seconds()
+                ev.structural = period > 0 and \
+                    (ev.end - ev.start).total_seconds() >= cfg["structural_min_share"] * period
+            events.append(ev)
     return events
 
 
@@ -178,8 +174,32 @@ def _combine(evs: list[Event], day_part: str) -> Event:
                  parts=sorted({p for e in evs for p in e.parts}))
 
 
-def merge_all_day(events: list[Event], cfg: dict) -> list[Event]:
-    """Model events of ≥ N different day parts overlapping in time → one `bütün gün` event."""
+def _consensus(evs: list[Event], seg: pd.DataFrame) -> Event:
+    """Combine day-part events into one `bütün gün` event over the window the parts agree on.
+
+    Each part is trimmed to [median start date, median end date] of the parts, so a part that runs
+    longer because it touches a neighbouring, independent problem does not stretch the row.
+    """
+    m = seg[seg["source"] == "model"].set_index("seg")
+    # a night segment starts at 23:00 the day before: date each run by its first segment's END and
+    # its last segment's START (the calendar day holding most of those hours)
+    firsts = [m.loc[min(e.segs), "end"].normalize() for e in evs if min(e.segs) in m.index]
+    lasts = [m.loc[max(e.segs), "start"].normalize() for e in evs if max(e.segs) in m.index]
+    if not firsts or not lasts:
+        return _combine(evs, C.DP_ALLDAY)
+    s0 = pd.Series(firsts).median().normalize()
+    s1 = pd.Series(lasts).median().normalize() + pd.Timedelta(days=1)
+    trimmed = []
+    for e in evs:
+        rs = m.loc[[s for s in e.segs if s in m.index]]
+        rs = rs[(rs["end"] >= s0) & (rs["start"] < s1)].reset_index()
+        if len(rs):
+            trimmed.append(_event(rs, e.day_part, e.source))
+    return _combine(trimmed or evs, C.DP_ALLDAY)
+
+
+def merge_all_day(events: list[Event], cfg: dict, seg: pd.DataFrame | None = None) -> list[Event]:
+    """Model events of ≥ N different day parts with similar windows (IoU) → one `bütün gün` event."""
     model = [e for e in events if e.source == "model"]
     rest = [e for e in events if e.source != "model"]
     n = len(model)
@@ -201,7 +221,7 @@ def merge_all_day(events: list[Event], cfg: dict) -> list[Event]:
     out = list(rest)
     for g in groups.values():
         if len({e.day_part for e in g}) >= cfg["allday_min_parts"]:
-            out.append(_combine(g, C.DP_ALLDAY))
+            out.append(_consensus(g, seg) if seg is not None else _combine(g, C.DP_ALLDAY))
         else:
             out.extend(g)
     return out
@@ -212,9 +232,9 @@ def dedupe(events: list[Event]) -> list[Event]:
 
     Model events win over rule events (calibrated counterfactual, tight window), then larger kWh.
     """
-    kept: list[Event] = []
-    for e in sorted(events, key=lambda e: (e.source != "model", -e.kwh)):
-        if any(k.day_part == e.day_part and _overlap(k, e) >= 0.5 for k in kept):
+    kept: list[Event] = [e for e in events if e.structural]   # never compete with events
+    for e in sorted([e for e in events if not e.structural], key=lambda e: (e.source != "model", -e.kwh)):
+        if any(not k.structural and k.day_part == e.day_part and _overlap(k, e) >= 0.5 for k in kept):
             continue
         kept.append(e)
     return kept

@@ -27,9 +27,9 @@ DEFAULT_CONFIG: dict = {
     "cp_min_segments": 2,
     "cp_min_t": 10.0,
     "cp_min_rel_step": 0.5,
-    # ── runs longer than this are reported as calendar-month pieces (the scorer merges split pieces
-    #    of one finding, but a single row > 2× a shorter true episode would score nothing)
-    "split_long_days": 45.0,
+    # ── a rule run covering ≥ this share of the period with a rule reference has no event edges:
+    #    one 'struktur' row, outside dedupe / all-day merge
+    "structural_min_share": 0.5,
     # ── all-day merge: runs of ≥ N different day parts overlapping in time → one "bütün gün" row
     "allday_min_parts": 3,
     "allday_min_overlap": 0.5,

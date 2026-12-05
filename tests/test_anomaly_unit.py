@@ -155,11 +155,35 @@ def test_works_without_optional_columns():
     assert len(generate_findings(df)) >= 1
 
 
-def test_long_run_split_into_monthly_pieces():
+def test_structural_nonworkday_gap_one_row_and_events_survive():
     df = make_pred(days=200, seed=10)
-    inject(df, "2025-03-03", "2025-06-27", range(8, 18), 60)  # ~4 months of work-hour waste
+    inject(df, START, "2025-09-30", range(24), 6, workday=False)          # constant +15 % on days off
+    df.loc[~df[C.IS_WORKDAY], C.BASELINE] += 6   # a model fitted on the period absorbs a constant gap
+    true = inject(df, "2025-05-03", "2025-05-04", range(24), 60, workday=False)  # weekend HVAC left on
     f = generate_findings(df)
-    work = f[f.day_part == C.DP_WORK]
-    assert len(work) >= 3
-    assert ((work.end_time - work.start_time) <= pd.Timedelta(days=32)).all()
-    assert work.evidence.str.contains("hissəsi").all()
+    s = f[f.confidence == C.CONF_STRUCTURAL]
+    assert len(s) == 1 and s.iloc[0].day_part == C.DP_NONWORKDAY
+    assert "struktur" in s.iloc[0].evidence
+    ev = f[f.confidence != C.CONF_STRUCTURAL]
+    match(ev, "2025-05-03", "2025-05-04", C.DP_NONWORKDAY, true)
+
+
+def test_short_event_next_to_long_block_keeps_both_labels():
+    df = make_pred(days=120, seed=11)
+    block = inject(df, "2025-04-07", "2025-05-02", range(8, 18), 120)
+    allday = inject(df, "2025-05-05", "2025-05-09", range(24), 45, workday=True)
+    f = generate_findings(df)
+    match(f, "2025-04-07", "2025-05-02", C.DP_WORK, block)
+    match(f, "2025-05-05", "2025-05-09", C.DP_ALLDAY, allday)
+
+
+def test_holiday_inside_long_nonworkday_block_gets_tight_window():
+    df = make_pred(days=120, seed=12)
+    hol = (df[C.TIMESTAMP] >= "2025-04-14") & (df[C.TIMESTAMP] < "2025-04-19")   # Mon–Fri holiday week
+    df.loc[hol, C.IS_WORKDAY] = False
+    df.loc[hol, C.IS_WORK_HOUR] = False
+    df.loc[hol, C.BASELINE] = 40.0
+    df.loc[hol, C.ENERGY] = 40.0 * (1 + 0.03 * np.random.default_rng(0).standard_normal(int(hol.sum())))
+    true = inject(df, "2025-04-16", "2025-04-18", range(8, 18), 200, workday=False)
+    f = generate_findings(df)
+    match(f, "2025-04-16", "2025-04-18", C.DP_NONWORKDAY, true)
