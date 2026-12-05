@@ -37,6 +37,60 @@ Konfiqurasiya nümunəsi (`config.json`):
 {"max_rows": 25, "tariff_azn_per_kwh": 0.125, "base_temp_c": 18.0, "mad_k": 3.0}
 ```
 
+## Hakaton günü / Hackathon day
+
+### 1. Əmrlər / Commands
+```bash
+source .venv/bin/activate
+python -m pytest -q                                              # ölçülüb 28–49 s; hamısı keçməlidir / all must pass
+python run_pipeline.py --input <yeni_fayl.xlsx|csv> --output findings.xlsx --report summary.md
+streamlit run app.py
+```
+
+### 2. Gözlənilən müddət / Expected runtime
+Ölçülüb / measured (2025 faylı, 8 760 saat, WSL2, 20 nüvə, Python 3.12.3; 3 təkrar):
+
+| Rejim / mode | Cəmi / total | Baza modeli / baseline fit |
+|---|---|---|
+| standart (fit-on-arrival) | 6,5–6,8 s | 6,0–6,3 s |
+| `--no-refit` | 0,6 s | — |
+
+Büdcə / budget: < 60 s — `tests/test_pipeline_unit.py::test_runtime_budget_real_file` bunu yoxlayır /
+asserts it. Hər mərhələnin müddəti hesabatın sonunda `Mərhələlər (s)` bölməsində çap olunur /
+per-stage timings are printed at the end of the report.
+
+### 3. Model öyrədilmirsə / If the baseline fit fails
+- **AZ:** Avtomatik: pipeline `artifacts/`-dakı saxlanmış modelə keçir, `Model: artifacts (fallback after
+  fit failure)` yazır və xəbərdarlıqda səbəbi göstərir. Bu model 2025 faylında öyrədilib — başqa bina/dövr
+  üçün keyfiyyət aşağıdır, nəticəni ehtiyatla təqdim edin. Əl ilə məcburi etmək: `--no-refit`.
+  `artifacts/` da yüklənməsə: çıxış kodu `3`, mesaj `[model] no usable baseline …`.
+- **EN:** Automatic: the pipeline falls back to the saved model in `artifacts/`, prints
+  `Model: artifacts (fallback after fit failure)` and the reason as a warning. That model was fitted on
+  2025 data — degraded mode on another building/period. Force it with `--no-refit`. If `artifacts/` cannot
+  be loaded either: exit code `3`, message `[model] no usable baseline …`.
+
+### 4. Fayl oxunmursa / If the file is rejected
+- **AZ:** Çıxış kodu `3`, `XƏTA (load): Cannot map required column(s): [...]` — mesajda tapılan başlıqlar
+  və hansı sütunun tanınmadığı yazılır. Tələb olunan: vaxt (tarix+saat və ya datetime), enerji (kVt·saat),
+  temperatur. Həll: faylın **surətində** başlığı tanınan ada dəyişin (məs. `energy_kwh`, `temp_c`,
+  `timestamp`; açar sözlər `src/contracts.py → COLUMN_ALIASES`) və yenidən işə salın.
+- **EN:** Exit code `3`, `XƏTA (load): Cannot map required column(s): [...]` lists the headers found and
+  what is missing. Required: time (date+hour or datetime), energy (kWh), temperature. Fix: rename the
+  header in a **copy** of the file to a recognised name (e.g. `energy_kwh`, `temp_c`, `timestamp`;
+  keywords in `src/contracts.py → COLUMN_ALIASES`) and rerun.
+
+### 5. Xəbərdarlıqları oxumaq / Reading the warnings
+Hesabatın `## Xəbərdarlıqlar` bölməsi (və `PipelineResult.warnings`) / the report's warnings section:
+
+| Başlanğıc / prefix | Mənası / meaning | Nə etməli / action |
+|---|---|---|
+| `data: loader: …` | yükləyici faylı çevirib (vahid, kumulyativ sayğac, resample, atılan sətirlər) / loader converted the file | çevirmənin düzgün olduğunu yoxlayın / check the conversion is right |
+| `data: …` | data keyfiyyəti (boşluqlar, dublikatlar, sıfırlar, sıçrayışlar) / data quality | > 3 saatlıq boşluqlar NaN qalır (doldurulmur); təqdimatda qeyd edin / gaps > 3 h stay NaN (not imputed); mention it |
+| `Baseline fit failed …` | ehtiyat model istifadə olunub / fallback model used | bax §3 / see §3 |
+| `… uncertain extrapolation …` | fayl ilin < 1/3-ni əhatə edir, illik qənaət ekstrapolyasiyadır / file covers < 1/3 of a year | illik rəqəmi "təxmini" kimi təqdim edin / present yearly figure as an estimate |
+| `Anomaly stage … not available` | tapıntı modulu yoxdur → 0 sətir / findings module missing → 0 rows | `main`-i yoxlayın / check `main` is up to date |
+| `rule_thresholds … ignored` | config-dəki hədlər tapıntı mərhələsinə ötürülmədi / thresholds not passed | config-i yoxlayın / check config |
+
 ## Python API
 ```python
 from src.pipeline.orchestrator import run
