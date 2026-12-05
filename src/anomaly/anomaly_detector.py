@@ -28,7 +28,7 @@ def day_parts(df: pd.DataFrame) -> pd.Series:
         if dp.isin(C.DAY_PARTS).all():
             return dp
     ts = pd.to_datetime(df[C.TIMESTAMP])
-    wd = df[C.IS_WORKDAY].astype(bool) if C.IS_WORKDAY in df else ts.dt.dayofweek < 5
+    wd = df[C.IS_WORKDAY].astype(bool) if C.IS_WORKDAY in df else ts.dt.day_of_week < 5
     dp = ts.dt.hour.map(C.hour_to_day_part)
     return dp.where(wd, C.DP_NONWORKDAY).astype(str)
 
@@ -125,7 +125,11 @@ def score_segments(seg: pd.DataFrame, cfg: dict) -> pd.DataFrame:
     seg["sigma"] = np.nan
     for _, idx in seg.groupby(["source", "day_part"]).groups.items():
         s = seg.loc[idx]
-        seg.loc[idx, "sigma"] = noise_scale(s["resid_mean"], s["base_mean"])
+        # noise of a mean shrinks with √n: scale to each segment's own length (1-h Friday-night
+        # stubs are noisier than full 6-h nights)
+        n_typ = float(s["n_valid"][s["n_valid"] > 0].median()) if (s["n_valid"] > 0).any() else 1.0
+        sig = noise_scale(s["resid_mean"], s["base_mean"])
+        seg.loc[idx, "sigma"] = sig * np.sqrt(n_typ / s["n_valid"].clip(lower=1))
     seg["z"] = seg["resid_mean"] / seg["sigma"]
     seg["rel"] = seg["resid_mean"] / seg["base_mean"].where(seg["base_mean"] > 0)
     has = seg["n_valid"] > 0
