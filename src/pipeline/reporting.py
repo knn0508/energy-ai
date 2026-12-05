@@ -1,7 +1,9 @@
 """Summary numbers and a short console/markdown report (DATA_CONTRACTS §7). Owner: pipeline.
 
 Savings assumptions (also written into the report):
-- waste_kwh = Σ finding kWh (each finding's kWh comes from the anomaly stage, signed vs. baseline);
+- waste_kwh = Σ finding kWh (each finding's kWh comes from the anomaly stage, signed vs. baseline),
+  EXCLUDING 'struktur' rows (constant offset without event edges, DATA_CONTRACTS §5); those are summed
+  separately as structural_kwh and never enter savings_*;
 - savings_kwh_year = waste_kwh scaled to 365 days of the measured period length (if the input covers
   a full year this is the identity), i.e. the found waste is assumed avoidable and to recur at the
   same rate without intervention;
@@ -13,6 +15,7 @@ import numpy as np
 import pandas as pd
 
 from src import contracts as C
+from src.pipeline.exporter import is_structural
 
 HOURS_PER_YEAR = 8760.0
 
@@ -30,8 +33,12 @@ def build_summary(hourly: pd.DataFrame, findings: pd.DataFrame, tariff_azn_per_k
                   annualisation_warn_factor: float = ANNUALISATION_WARN_FACTOR) -> dict:
     ts = pd.to_datetime(hourly[C.TIMESTAMP])
     total = float(pd.to_numeric(hourly[C.ENERGY], errors="coerce").sum())
-    waste = float(pd.to_numeric(findings["excess_kwh"], errors="coerce").clip(lower=0).sum()) \
-        if findings is not None and len(findings) else 0.0
+    has = findings is not None and len(findings) > 0
+    struct = is_structural(findings) if has else None
+    kwh = pd.to_numeric(findings["excess_kwh"], errors="coerce").clip(lower=0) if has else None
+    waste = float(kwh[~struct].sum()) if has else 0.0
+    structural = float(kwh[struct].sum()) if has else 0.0
+    n_struct = int(struct.sum()) if has else 0
     hours = _period_hours(hourly)
     annual_factor = HOURS_PER_YEAR / hours if hours else np.nan
     sav_kwh = waste * annual_factor
@@ -40,12 +47,15 @@ def build_summary(hourly: pd.DataFrame, findings: pd.DataFrame, tariff_azn_per_k
         "total_kwh": round(total, 1),
         "waste_kwh": round(waste, 1),
         "waste_pct": round(100.0 * waste / total, 2) if total > 0 else 0.0,
-        "n_findings": int(len(findings)) if findings is not None else 0,
+        "n_findings": (int(len(findings)) - n_struct) if findings is not None else 0,
         "savings_kwh_year": round(float(sav_kwh), 0),
         "savings_azn_year": None if sav_azn is None else round(float(sav_azn), 0),
         "period_start": ts.min().strftime(C.EXPORT_DATETIME_FMT),
         "period_end": ts.max().strftime(C.EXPORT_DATETIME_FMT),
         # extras (not in the contract's required keys)
+        # 'struktur' rows: reported separately, excluded from waste_kwh / savings_* (DATA_CONTRACTS §5)
+        "structural_kwh": round(structural, 1),
+        "n_structural": n_struct,
         "measured_hours": int(hours),
         "annualisation_factor": round(float(annual_factor), 4),
         # True when the file covers < 1/warn_factor of a year: the ×factor extrapolation assumes the
@@ -61,6 +71,10 @@ def assumptions_text(summary: dict, tariff_source: str = "") -> list[str]:
         f"İllik qənaət = israf × {summary['annualisation_factor']} "
         f"(8760 / {summary['measured_hours']} ölçülmüş saat); tapılan israfın aradan qaldırılacağı fərz edilir",
     ]
+    if summary.get("n_structural"):
+        lines.append(f"Struktur artıq istehlak ({summary['n_structural']} sətir, {summary['structural_kwh']:,.0f} kVt·saat) "
+                     "israfa və qənaətə daxil edilməyib: başlanğıcı/sonu olmayan sabit fərqdir (məs. bütün il qeyri-iş "
+                     "günlərində eyni artıq yük) — hadisə deyil, tövsiyə kimi `Detallar` vərəqində verilir")
     if summary.get("tariff_azn_per_kwh"):
         lines.append(f"Tarif {summary['tariff_azn_per_kwh']} AZN/kVt·saat — {tariff_source} (sabit aylıq haqq daxil deyil)")
     else:
@@ -81,10 +95,14 @@ def render_report(summary: dict, findings: pd.DataFrame, timings: dict | None = 
         f"Ümumi istehlak: {s['total_kwh']:,.0f} kVt·saat",
         f"Tapılan israf: {s['waste_kwh']:,.0f} kVt·saat ({s['waste_pct']:.1f} %), {s['n_findings']} tapıntı",
         f"İllik qənaət potensialı: {s['savings_kwh_year']:,.0f} kVt·saat ≈ {azn}",
+        *([f"Struktur (ayrıca, qənaətə daxil deyil): {s['structural_kwh']:,.0f} kVt·saat, "
+           f"{s['n_structural']} tövsiyə"] if s.get("n_structural") else []),
         "",
         "## Fərziyyələr",
         *[f"- {a}" for a in assumptions_text(s, tariff_source)],
     ]
+    if findings is not None and len(findings):
+        findings = findings[~is_structural(findings)]
     if findings is not None and len(findings):
         top = findings.assign(kwh_sort=pd.to_numeric(findings["excess_kwh"], errors="coerce")) \
             .sort_values("kwh_sort", ascending=False).head(top_n)
