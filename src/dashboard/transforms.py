@@ -33,7 +33,14 @@ def ranked_findings(findings: pd.DataFrame, max_rows: int = C.MAX_FINDINGS) -> p
 
 
 def is_structural(findings: pd.DataFrame) -> pd.Series:
-    """Rows with confidence 'struktur' (constant offset, not a finding — DATA_CONTRACTS §5)."""
+    """Rows with confidence 'struktur' (constant offset, not a finding — DATA_CONTRACTS §5).
+    Delegates to the pipeline exporter's definition when available (single source of truth)."""
+    try:
+        from src.pipeline.exporter import is_structural as _pipeline_is_structural
+    except ImportError:  # exporter without struktur support yet → same rule from the contract
+        _pipeline_is_structural = None
+    if _pipeline_is_structural is not None and findings is not None and "confidence" in findings:
+        return pd.Series(_pipeline_is_structural(findings), index=findings.index).astype(bool)
     if findings is None or "confidence" not in findings:
         return pd.Series(False, index=getattr(findings, "index", None), dtype=bool)
     return findings["confidence"].fillna("").astype(str).map(C.normalize_label) == C.CONF_STRUCTURAL
