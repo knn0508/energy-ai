@@ -103,3 +103,17 @@ single datetime column · year 2026 · 3 months (2 208 h) · duplicated hour + 7
 python -m pytest -q tests/test_e2e_unseen.py     # 16 passed in 115.09 s
 python -m pytest -q tests/test_synth_harness.py  # 17 passed
 ```
+
+## 6. Held-out synthetic sets (guard against tuning to the 7 fixed scenarios)
+`scripts/synth/holdout.py`: per seed, 6 events with random type (work-hour %, night, early, evening,
+non-workday, all-day), random clean window (≥ 7 days apart), random duration and size.
+Seeds 1–3 are shared with anomaly for tuning; **seeds ≥ 100 are kept for final validation only.**
+
+```
+python -m scripts.synth.holdout --input data/raw/Dataset_2025_ENERGY_AI_HACKATHON_v2.xlsx \
+    --clean-days reports/clean_days_2025.json --known reports/eda_numbers.json --out-dir artifacts/holdout --seeds 1 2 3
+```
+
+Main @ 8649403 (anomaly v1): **detected 11/18, kWh bonus 11/18, 7 FP rows.** Misses: all 3 `allday`,
+all 3 `nonworkday`, and `work_pct_2` (2025-06-10..06-19, next to the real 06-23 block). This is the
+same merge-too-long failure as §3.
