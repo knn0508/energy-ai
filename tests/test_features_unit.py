@@ -1,5 +1,4 @@
-"""Unit tests for src.features. Fixture: real 2025 file mapped to canonical names locally
-(the loader is not merged yet; mapping lives only in this test file)."""
+"""Unit tests for src.features. Fixture: real 2025 file via load_dataset() + preprocess()."""
 from __future__ import annotations
 
 import time
@@ -10,6 +9,8 @@ import pandas as pd
 import pytest
 
 from src import contracts as C
+from src.data.loader import load_dataset
+from src.data.preprocessing import preprocess
 from src.features import ANALYSIS_ONLY_COLS, build_features
 
 RAW = Path(__file__).resolve().parents[1] / "data/raw/Dataset_2025_ENERGY_AI_HACKATHON_v2.xlsx"
@@ -19,20 +20,7 @@ RAW = Path(__file__).resolve().parents[1] / "data/raw/Dataset_2025_ENERGY_AI_HAC
 def canon() -> pd.DataFrame:
     if not RAW.exists():
         pytest.skip("raw 2025 file not available")
-    r = pd.read_excel(RAW, header=9)
-    cols = list(r.columns)  # positional, test-only mapping
-    ts = pd.to_datetime(r[cols[0]].astype(str) + " " + r[cols[1]].astype(str))
-    day = r[cols[3]].map(C.normalize_label)
-    hour = r[cols[4]].map(C.normalize_label)
-    return pd.DataFrame({
-        C.TIMESTAMP: ts,
-        C.ENERGY: r[cols[2]].astype(float),
-        C.TEMP: r[cols[5]].astype(float),
-        C.OCCUPANCY: r[cols[6]].astype(float),
-        C.IS_WORKDAY: day.isin(C.WORKDAY_VALUES),
-        C.IS_WORK_HOUR: hour.isin(C.WORK_HOUR_VALUES),
-        C.IS_IMPUTED: False,
-    })
+    return preprocess(load_dataset(RAW))
 
 
 def synth(start="2030-03-01", hours=24 * 10, occ=True) -> pd.DataFrame:
@@ -144,3 +132,81 @@ def test_speed(canon):
     t0 = time.perf_counter()
     build_features(canon)
     assert time.perf_counter() - t0 < 1.0
+
+
+# ── End-to-end: raw file -> load_dataset -> preprocess -> build_features
+
+def test_e2e_real_file(canon):
+    out, cols = build_features(canon)
+    assert len(out) == len(canon) == 8760
+    assert set(cols) <= set(out.columns)
+    # every model feature is populated except the documented NaN sources
+    allowed_nan = {"temp_lag1", "temp_lag2", "temp_lag3", "temp_roll3", "temp_roll24",
+                   "hours_since_work_start", C.OCCUPANCY, "occ_ratio"}
+    for c in set(cols) - allowed_nan:
+        assert out[c].notna().all(), c
+    assert out["temp_lag3"].isna().sum() == 3 and out["temp_roll3"].isna().sum() == 1
+
+
+def test_e2e_long_energy_gap(canon):
+    """preprocess leaves energy NaN on gaps > 3 h; features must not depend on it or crash."""
+    raw = load_dataset(RAW)
+    raw = raw.drop(index=raw.index[1000:1010]).reset_index(drop=True)
+    gap = preprocess(raw)
+    assert gap[C.ENERGY].isna().sum() == 10
+    out, _ = build_features(gap)
+    ref, _ = build_features(canon)
+    assert len(out) == 8760
+    keep = ~gap[C.IS_IMPUTED].to_numpy()
+    for c in ("hour", "day_part", C.IS_WORKDAY, "cdh"):
+        assert (out.loc[keep, c].to_numpy() == ref.loc[keep, c].to_numpy()).all()
+    assert np.isnan(out.loc[gap[C.ENERGY].isna(), "kwh_per_person"]).all()
+
+
+# ── Reference (contamination guard) helpers
+
+def test_reference_keys():
+    df = synth(hours=3)
+    df[C.TEMP] = [-0.5, 2.9, 3.0]
+    out, cols = build_features(df)
+    assert list(out["temp_bin"]) == [-3, 0, 3]
+    assert out["ref_key"].iloc[0] == f"{out['day_type_key'].iloc[0]}|00|-3"
+    assert not {"temp_bin", "day_type_key", "ref_key"} & set(cols)
+
+
+def test_reference_profile_quantile_and_fallback():
+    from src.features import reference_profile
+    df = synth(start="2030-03-04", hours=24 * 14)  # Mon, two full weeks
+    df[C.TEMP] = 20.0
+    df[C.ENERGY] = 100.0
+    df.loc[df[C.TIMESTAMP].dt.hour == 2, C.ENERGY] = np.arange(14) + 10.0  # one per day
+    df.loc[0, C.TEMP] = 40.0  # lone row in its temp bin -> must fall back
+    feat, _ = build_features(df)
+    prof = reference_profile(feat, q=0.0, min_group=5)
+    wd2 = (feat["hour"] == 2) & feat[C.IS_WORKDAY] & (feat.index > 0)
+    assert prof.loc[wd2, "ref_level"].eq("ref_key").all()
+    assert prof.loc[wd2, "ref_kwh"].eq(prof.loc[wd2, "ref_kwh"].iloc[0]).all()
+    assert prof.loc[0, "ref_level"] == "ref_key_hour"
+    assert prof["ref_kwh"].notna().all()
+
+
+def test_reference_ignores_nan_and_imputed():
+    from src.features import reference_profile
+    df = synth(hours=24 * 7)
+    df[C.TEMP] = 20.0
+    df[C.ENERGY] = 50.0
+    df[C.IS_IMPUTED] = False
+    df.loc[:5, C.ENERGY] = np.nan
+    df.loc[24:30, C.ENERGY] = 1.0
+    df.loc[24:30, C.IS_IMPUTED] = True
+    feat, _ = build_features(df)
+    prof = reference_profile(feat, q=0.0, min_group=1)
+    assert (prof["ref_kwh"] == 50.0).all()
+
+
+def test_reference_on_real_file_below_actual(canon):
+    from src.features import reference_profile
+    feat, _ = build_features(canon)
+    prof = reference_profile(feat, q=0.10)
+    assert prof["ref_kwh"].notna().all()
+    assert (prof["ref_kwh"] <= feat[C.ENERGY].fillna(np.inf)).mean() > 0.85
