@@ -1,5 +1,32 @@
 # Model performance — robust counterfactual baseline (owner: ml)
 
+## Model card (slide 2/7)
+**EN.** The baseline answers "what should this building have used this hour?" (ASHRAE Guideline 14
+counterfactual). Two LightGBM quantile models (q50 = expected load, q88 = tolerance band) are fitted
+*on arrival* on the uploaded file in 4.9 s/year, using only physical drivers — hour, day type,
+outdoor temperature (CDH/HDH, past-only lags), occupancy; no calendar month, so waste cannot be learned
+as "normal for March". Because the training year contains the waste, the fit is **robust**: every hour
+is predicted out-of-fold, then outlier hours and whole outlier day-segments (consumption/prediction
+ratio far above the clean level) are excluded and the model is refitted (4 rounds; 1 638 of 8 760 h
+excluded on 2025). Leave-one-month-out on clean hours: **CV(RMSE) 15.0 %, NMBE −2.0 %** (ASHRAE 14
+hourly limits 30 % / ±10 %), upper-band coverage 84.6 %; a plain fit scores 22.5 % CV(RMSE). Injected
+waste into the real file is recovered at **94–102 %** (+40 kWh night plateaus 2–12 weeks, +25 %
+workday blocks 3–6 weeks) versus 35–80 % for a plain fit. Limit: waste present during (almost) the
+whole file is learned as normal (0 % recovery) and must be caught by the reference checks.
+
+**AZ (slayd üçün).** Baza modeli "bu saat bina nə qədər işlətməli idi?" sualına cavab verir (ASHRAE 14
+əks-faktiki baza). İki LightGBM kvantil modeli (q50 – gözlənilən yük, q88 – tolerans zolağı) yüklənən
+faylın üzərində 4.9 s/ildə yenidən öyrədilir; yalnız fiziki amillər: saat, gün tipi, xarici temperatur,
+doluluq (ay xüsusiyyəti yoxdur). Öyrənmə ilinin özündə israf olduğu üçün fit robustdur: şübhəli saatlar
+və bütöv şübhəli günlər çıxarılır, model yenidən öyrədilir. Ay-ay çarpaz yoxlama (təmiz saatlar):
+**CV(RMSE) 15.0 %, NMBE −2.0 %** (ASHRAE 14 həddi 30 % / ±10 %). Real fayla süni əlavə edilmiş israfın
+**94–102 %**-i bərpa olunur (adi modeldə 35–80 %). Məhdudiyyət: bütün dövr boyu davam edən israf
+"normal" sayılır — onu istinad yoxlamaları tutmalıdır.
+
+Sources: `artifacts/evaluation.json` → `fit_seconds_full`, `cv_month_robust.clean_hours`,
+`coverage_q85_clean` (upper band), `cv_month_plain.clean_hours`, `injection[*].robust/plain.recovered_pct`
+(excluding the whole-year scenario, reported separately), `robust_history`.
+
 All numbers below come from `artifacts/evaluation.json`, produced by:
 
 ```
