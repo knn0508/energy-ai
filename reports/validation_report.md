@@ -1,0 +1,105 @@
+# Validation report (owner: qa)
+
+All numbers below come from commands run on branch `agent/qa` (main merged 2026-12-06, after
+`merge: agent/dashboard`; §3 after anomaly v1). Re-run the commands to reproduce. 
+
+## 1. Synthetic-injection harness
+`scripts/synth/inject.py` adds known waste to the raw 2025 xlsx, editing only the energy cells
+(metadata rows, header, labels untouched → same parsing path as the real file). Injection only on
+days listed as clean in `reports/clean_days_2025.json`. Ground truth → `*.truth.json` (start, end,
+day-part, kWh, exact injected hours).
+
+```
+python -m scripts.synth.inject --input data/raw/Dataset_2025_ENERGY_AI_HACKATHON_v2.xlsx \
+    --clean-days reports/clean_days_2025.json --out-dir artifacts/synth          # seed 0
+```
+
+| event | window | day-part | injected | kWh |
+|---|---|---|---|---|
+| workday_block | 2025-02-10 08:00 .. 02-28 17:00 | iş saatları | +22 % (±10 %) of load, 08–17, 15 workdays | 10 117 |
+| night_plateau | 2025-05-12 23:00 .. 05-22 04:00 | gecə | +35 kWh/h, 23–04, 10 nights | 2 111 |
+| weekend_hvac | 2025-10-04 08:00 .. 10-26 17:00 | qeyri-iş günü | +70 kWh/h, 08–17, 8 weekend days | 5 620 |
+| early_start | 2025-12-01 05:00 .. 12-12 07:00 | səhər tezdən | +90 kWh/h, 05–07, 10 workdays | 2 688 |
+| evening_late_stop | 2025-10-06 18:00 .. 10-17 22:00 | axşam | +80→+40 kWh/h ramp, 18–22, 10 workdays | 3 004 |
+| holiday_as_workday | 2025-03-24 08:00 .. 03-26 17:00 | qeyri-iş günü | 08–17 lifted to median clean-workday profile | 6 930 |
+| heating_while_hot | 2025-07-17 00:00 .. 07-23 23:00 | bütün gün | +45 kWh/h all day, 5 workdays, mean T 27.9 °C | 5 449 |
+
+Total injected: 35 920 kWh (combined file).
+
+## 2. Jury-mimicking scorer
+`scripts/synth/score.py` — first 25 rows only; rows with empty "Sübut" ignored; a row matches an
+event if it overlaps it, is ≤ 2× its length and has the same day-part; rows matching one event
+are merged and their kWh summed; kWh bonus if within ±30 %. Unmatched rows overlapping real 2025
+waste windows (`reports/eda_numbers.json → report_windows`) are reported as `known_real_waste`,
+not as false positives. Default resolution = calendar days (template shows dates); `--resolution hour` is stricter.
+
+```
+python -m scripts.synth.score --findings findings.xlsx --truth artifacts/synth/synth_combined.truth.json \
+    --known reports/eda_numbers.json
+```
+
+## 3. End-to-end: inject → run() → score
+```
+python -m scripts.synth.evaluate --input data/raw/Dataset_2025_ENERGY_AI_HACKATHON_v2.xlsx \
+    --clean-days reports/clean_days_2025.json --known reports/eda_numbers.json --out-dir artifacts/synth
+```
+Run on main after `merge: agent/anomaly` (anomaly v1). Combined file: 17.1 s, 14 findings.
+Recall 4/7, kWh bonus 4/7, row precision 0.571 (3 FP rows, 7 rows on known real 2025 waste).
+
+Per scenario (`--mode each`, one event per file, day resolution):
+
+| event | detected | kWh err | row | failure |
+|---|---|---|---|---|
+| workday_block | yes | −1 % | 02-10..02-28 iş saatları | – |
+| night_plateau | yes | −16 % | 05-12..05-22 gecə | – |
+| early_start | yes | +2 % | 11-21..12-12 səhər tezdən (22 d vs 12 d true) | passes, near 2× limit |
+| evening_late_stop | yes | +2 % | 10-06..10-17 axşam | – (also 1 FP: 03-01..11-30 qeyri-iş günü) |
+| weekend_hvac | **no** | – | 03-01..11-30 qeyri-iş günü, 21 842 kWh | too long: 275 d vs 23 d |
+| holiday_as_workday | **no** | – | 03-01..11-30 qeyri-iş günü, 23 143 kWh | too long: 275 d vs 3 d |
+| heating_while_hot | **no** | – | 06-23..07-24 bütün gün, 30 522 kWh | too long: 32 d vs 7 d; merged with the real 06-23..07-16 work-hour waste |
+
+Root cause of all 3 misses: the anomaly stage merges over long gaps. Non-workday excess becomes one
+season-long row, and an all-day event merges with the neighbouring real work-hour block. That row also
+changes the day-part of the largest real 2025 waste (06-23..07-16, iş saatları) to "bütün gün".
+
+```
+python -m scripts.synth.evaluate --mode each --input data/raw/Dataset_2025_ENERGY_AI_HACKATHON_v2.xlsx \
+    --clean-days reports/clean_days_2025.json --known reports/eda_numbers.json --out-dir artifacts/synth_each
+```
+
+## 4. Baseline-level kWh recovery (independent of the anomaly stage)
+recovered = Σ excess_kwh(injected run) − Σ excess_kwh(original run) over each event's injected hours.
+
+```
+python -m scripts.synth.baseline_recovery --input data/raw/Dataset_2025_ENERGY_AI_HACKATHON_v2.xlsx \
+    --clean-days reports/clean_days_2025.json --out-dir artifacts/synth
+```
+
+| event | true kWh | recovered kWh | recovery | hours above q_upper |
+|---|---|---|---|---|
+| workday_block | 10 117 | 8 443 | 0.83 | 0.88 |
+| night_plateau | 2 111 | 2 084 | 0.99 | 1.00 |
+| weekend_hvac | 5 620 | 5 545 | 0.99 | 1.00 |
+| early_start | 2 688 | 2 577 | 0.96 | 1.00 |
+| evening_late_stop | 3 004 | 2 972 | 0.99 | 1.00 |
+| holiday_as_workday | 6 930 | 6 951 | 1.00 | 1.00 |
+| heating_while_hot | 5 449 | 5 482 | 1.01 | 0.93 |
+
+All 7 events within the ±30 % kWh band at baseline level. Weakest: the 3-week +22 % workday block
+(83 %, 12 % of its hours under q_upper) — the 2025 file's real waste has exactly this shape, so this
+is the case to watch once anomaly thresholds are applied.
+
+## 5. Unseen-format readiness
+`scripts/synth/perturb.py` builds 14 variants of the 2025 file; `tests/test_e2e_unseen.py` runs each
+through `run()` + export and checks: hourly frame monotonic & unique, excess ≥ 0, ≤ 25 rows, exact
+export headers, valid day-parts, non-empty evidence, runtime < 120 s.
+
+Variants: csv `,` (with metadata rows) · csv `;` + decimal comma · header shifted 5 rows · no metadata ·
+English column names · columns reversed · no occupancy · no day/hour-type columns · extra columns ·
+single datetime column · year 2026 · 3 months (2 208 h) · duplicated hour + 76 missing hours
+(incl. 6 h and 30 h gaps) · 50 blank energy cells.
+
+```
+python -m pytest -q tests/test_e2e_unseen.py     # 16 passed in 115.09 s
+python -m pytest -q tests/test_synth_harness.py  # 17 passed
+```
