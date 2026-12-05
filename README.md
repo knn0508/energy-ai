@@ -42,7 +42,8 @@ Konfiqurasiya nümunəsi (`config.json`):
 ### 1. Əmrlər / Commands
 ```bash
 python -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt   # təzə klon / fresh clone
-python -m pytest -q                                              # ölçülüb 28–49 s; hamısı keçməlidir / all must pass
+python -m pytest -q -m "not slow"                                # sürətli: ölçülüb ~56 s / fast: measured ~56 s
+python -m pytest -q                                              # tam (14 naməlum format daxil): ölçülüb 5,5 dəq / full incl. 14 unseen layouts: 5.5 min
 python run_pipeline.py --input <yeni_fayl.xlsx|csv> --output findings.xlsx --report summary.md
 streamlit run app.py
 ```
