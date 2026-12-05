@@ -187,3 +187,11 @@ def test_holiday_inside_long_nonworkday_block_gets_tight_window():
     true = inject(df, "2025-04-16", "2025-04-18", range(8, 18), 200, workday=False)
     f = generate_findings(df)
     match(f, "2025-04-16", "2025-04-18", C.DP_NONWORKDAY, true)
+
+
+def test_short_allday_across_workday_and_weekend():
+    df = make_pred(seed=13)
+    true = inject(df, "2025-05-15", "2025-05-17", range(24), 40, workday=None)   # Thu–Sat
+    f = generate_findings(df)
+    match(f, "2025-05-15", "2025-05-17", C.DP_ALLDAY, true)
+    assert not ((f.day_part == C.DP_NONWORKDAY) & (f.start_time >= "2025-05-17") & (f.start_time < "2025-05-18")).any()

@@ -12,7 +12,7 @@ from src import contracts as C
 from src.anomaly.anomaly_detector import detect_segments, valid_mask
 from src.anomaly.categorizer import categorize
 from src.anomaly.domain_rules import make_config
-from src.anomaly.event_aggregator import Event, aggregate, dedupe, merge_all_day
+from src.anomaly.event_aggregator import Event, aggregate, allday_days, dedupe, merge_all_day
 
 _UNIT = {C.DP_WORK: "iş günü", C.DP_NIGHT: "gecə", C.DP_EARLY: "səhər", C.DP_EVENING: "axşam",
          C.DP_NONWORKDAY: "qeyri-iş günü", C.DP_ALLDAY: "gün"}
@@ -67,7 +67,7 @@ def _evidence(ev: Event, hrs: pd.DataFrame, dp: str, occ_ref: float | None,
 def build_events(pred_df: pd.DataFrame, cfg: dict) -> tuple[pd.DataFrame, pd.DataFrame, list[Event]]:
     h, seg = detect_segments(pred_df, cfg)
     total = float(h[C.ENERGY].sum(skipna=True))
-    events = dedupe(merge_all_day(aggregate(seg, cfg, total), cfg, seg))
+    events = dedupe(allday_days(merge_all_day(aggregate(seg, cfg, total), cfg, seg), seg, cfg, total))
     return h, seg, sorted(events, key=lambda e: -e.kwh)
 
 

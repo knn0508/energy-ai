@@ -32,6 +32,12 @@ DEFAULT_CONFIG: dict = {
     "structural_min_share": 0.5,
     # ── all-day merge: runs of ≥ N different day parts overlapping in time → one "bütün gün" row
     "allday_min_parts": 3,
+    # calendar-day all-day detector: workday counts if ≥ N of its day parts are elevated (z_lo) and
+    # ≥ M strongly (z_hi); a non-working day counts if strongly elevated; ≥ min_days consecutive days
+    "allday_day_min_lo": 3,
+    "allday_day_min_hi": 2,
+    "allday_min_days": 2,
+    "allday_off_min_rel": 0.15,
     "allday_min_overlap": 0.5,
     # ── rule detector: non-working days vs unoccupied workday nights nearby
     "offhours_rule": True,
