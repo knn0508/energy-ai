@@ -154,3 +154,16 @@ def test_reference_baseline(feat):
     assert ref.name == REFERENCE and ref.notna().all()
     night = pd.to_datetime(f[C.TIMESTAMP]).dt.hour.isin([1, 2, 3])
     assert abs(ref[night].median() - 40) < 5
+
+
+def test_fit_and_predict_marks_excluded_hours(feat):
+    from src.models import fit_and_predict
+
+    f, fc = feat
+    start = pd.to_datetime(f[C.TIMESTAMP]).min() + pd.Timedelta(days=40)
+    inj, mask = inject_plateau(f, start=start, n_days=14, kwh=60.0)
+    out, model = fit_and_predict(inj, fc, ModelConfig(**FAST))
+    assert out.index.equals(inj.index)
+    assert out["in_baseline_training"].dtype == bool
+    assert (~out.loc[mask, "in_baseline_training"]).mean() > 0.8
+    assert out.loc[~mask, "in_baseline_training"].mean() > 0.9

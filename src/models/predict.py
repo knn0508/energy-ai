@@ -22,3 +22,18 @@ def predict(model: BaselineModel, feat_df: pd.DataFrame) -> pd.DataFrame:
     out[C.EXCESS] = np.where(np.isfinite(e), np.maximum(0.0, e - out[C.BASELINE].to_numpy()), 0.0)
     out[C.ANOMALY_FLAG] = np.where(np.isfinite(e), e > out[C.UPPER].to_numpy(), False).astype(bool)
     return out
+
+
+def fit_and_predict(feat_df: pd.DataFrame, feature_cols, config=None) -> tuple[pd.DataFrame, BaselineModel]:
+    """Fit-on-arrival convenience for the pipeline: robust fit on the given data, then predict it.
+    Adds `in_baseline_training` (bool): False for hours the robust fit excluded as suspected waste."""
+    from src.models.train import fit_baseline
+
+    model = fit_baseline(feat_df, feature_cols, config)
+    out = predict(model, feat_df)
+    used = model.train_mask_
+    out["in_baseline_training"] = (
+        pd.Series(used.to_numpy(), index=pd.Index(used.index)).reindex(pd.to_datetime(out[C.TIMESTAMP]))
+        .fillna(False).astype(bool).to_numpy()
+    )
+    return out, model
