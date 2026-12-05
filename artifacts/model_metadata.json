@@ -1,315 +1,316 @@
 {
   "n_rows": 8760,
-  "n_train": 7260,
+  "n_train": 7122,
   "robust": [
     {
       "round": 1,
-      "kept": 7992,
-      "dropped": 768,
-      "changed": 768,
+      "kept": 7942,
+      "dropped": 818,
+      "changed": 818,
       "groups": {
         "axşam|True": {
           "n": 1200,
-          "median": -0.045,
-          "mad": 4.133,
-          "dropped": 8
+          "median": 0.119,
+          "mad": 4.462,
+          "dropped": 16
         },
         "gecə|True": {
           "n": 1440,
-          "median": -0.065,
-          "mad": 3.996,
+          "median": -0.121,
+          "mad": 3.964,
           "dropped": 2
         },
         "iş saatları|True": {
           "n": 2400,
-          "median": -0.403,
-          "mad": 66.855,
-          "dropped": 14
+          "median": 0.164,
+          "mad": 66.49,
+          "dropped": 13
         },
         "qeyri-iş günü|False": {
           "n": 3000,
-          "median": -0.05,
-          "mad": 3.635,
-          "dropped": 1
+          "median": 0.054,
+          "mad": 3.678,
+          "dropped": 0
         },
         "səhər tezdən|True": {
           "n": 720,
-          "median": -0.163,
-          "mad": 4.052,
-          "dropped": 3
+          "median": -0.084,
+          "mad": 4.199,
+          "dropped": 4
         }
       },
       "day_groups": {
         "axşam|True": {
           "days": 240,
-          "median_ratio": 0.9829,
-          "mad": 0.0271,
-          "dropped_days": 11
+          "median_ratio": 0.981,
+          "mad": 0.0239,
+          "dropped_days": 22
         },
         "gecə|True": {
           "days": 240,
-          "median_ratio": 0.9706,
-          "mad": 0.0329,
-          "dropped_days": 27
+          "median_ratio": 0.9715,
+          "mad": 0.034,
+          "dropped_days": 24
         },
         "iş saatları|True": {
           "days": 240,
-          "median_ratio": 0.9071,
-          "mad": 0.1074,
-          "dropped_days": 36
+          "median_ratio": 0.9122,
+          "mad": 0.1218,
+          "dropped_days": 21
         },
         "qeyri-iş günü|False": {
           "days": 125,
-          "median_ratio": 0.9867,
-          "mad": 0.0277,
-          "dropped_days": 6
+          "median_ratio": 0.9868,
+          "mad": 0.0215,
+          "dropped_days": 12
         },
         "səhər tezdən|True": {
           "days": 240,
-          "median_ratio": 0.9608,
-          "mad": 0.0511,
-          "dropped_days": 14
+          "median_ratio": 0.9643,
+          "mad": 0.0447,
+          "dropped_days": 18
         }
       }
     },
     {
       "round": 2,
-      "kept": 7384,
-      "dropped": 1376,
-      "changed": 672,
+      "kept": 7406,
+      "dropped": 1354,
+      "changed": 800,
       "groups": {
         "axşam|True": {
           "n": 1200,
-          "median": 0.096,
-          "mad": 4.264,
-          "dropped": 7
+          "median": 0.305,
+          "mad": 4.53,
+          "dropped": 15
         },
         "gecə|True": {
           "n": 1440,
-          "median": 0.299,
-          "mad": 3.957,
-          "dropped": 2
-        },
-        "iş saatları|True": {
-          "n": 2400,
-          "median": 7.981,
-          "mad": 55.165,
-          "dropped": 41
-        },
-        "qeyri-iş günü|False": {
-          "n": 3000,
-          "median": 0.104,
-          "mad": 3.608,
-          "dropped": 0
-        },
-        "səhər tezdən|True": {
-          "n": 720,
-          "median": -0.037,
-          "mad": 3.755,
-          "dropped": 5
-        }
-      },
-      "day_groups": {
-        "axşam|True": {
-          "days": 240,
-          "median_ratio": 0.9835,
-          "mad": 0.0245,
-          "dropped_days": 12
-        },
-        "gecə|True": {
-          "days": 240,
-          "median_ratio": 0.9789,
-          "mad": 0.0335,
-          "dropped_days": 27
-        },
-        "iş saatları|True": {
-          "days": 240,
-          "median_ratio": 0.9485,
-          "mad": 0.0538,
-          "dropped_days": 77
-        },
-        "qeyri-iş günü|False": {
-          "days": 125,
-          "median_ratio": 0.9865,
-          "mad": 0.0184,
-          "dropped_days": 13
-        },
-        "səhər tezdən|True": {
-          "days": 240,
-          "median_ratio": 0.9676,
-          "mad": 0.0411,
-          "dropped_days": 22
-        }
-      }
-    },
-    {
-      "round": 3,
-      "kept": 7140,
-      "dropped": 1620,
-      "changed": 416,
-      "groups": {
-        "axşam|True": {
-          "n": 1200,
-          "median": 0.169,
-          "mad": 4.067,
-          "dropped": 7
-        },
-        "gecə|True": {
-          "n": 1440,
-          "median": 0.312,
-          "mad": 3.888,
+          "median": 0.284,
+          "mad": 3.88,
           "dropped": 3
         },
         "iş saatları|True": {
           "n": 2400,
-          "median": 17.222,
-          "mad": 48.225,
-          "dropped": 62
+          "median": 2.856,
+          "mad": 60.333,
+          "dropped": 25
         },
         "qeyri-iş günü|False": {
           "n": 3000,
-          "median": 0.271,
-          "mad": 3.496,
-          "dropped": 2
+          "median": 0.23,
+          "mad": 3.527,
+          "dropped": 3
         },
         "səhər tezdən|True": {
           "n": 720,
-          "median": 0.221,
-          "mad": 3.77,
-          "dropped": 6
-        }
-      },
-      "day_groups": {
-        "axşam|True": {
-          "days": 240,
-          "median_ratio": 0.9883,
-          "mad": 0.0218,
-          "dropped_days": 18
-        },
-        "gecə|True": {
-          "days": 240,
-          "median_ratio": 0.9787,
-          "mad": 0.031,
-          "dropped_days": 29
-        },
-        "iş saatları|True": {
-          "days": 240,
-          "median_ratio": 0.9864,
-          "mad": 0.0301,
-          "dropped_days": 98
-        },
-        "qeyri-iş günü|False": {
-          "days": 125,
-          "median_ratio": 0.9907,
-          "mad": 0.015,
-          "dropped_days": 12
-        },
-        "səhər tezdən|True": {
-          "days": 240,
-          "median_ratio": 0.9722,
-          "mad": 0.0374,
-          "dropped_days": 28
-        }
-      }
-    },
-    {
-      "round": 4,
-      "kept": 7260,
-      "dropped": 1500,
-      "changed": 190,
-      "groups": {
-        "axşam|True": {
-          "n": 1200,
-          "median": 0.117,
-          "mad": 4.104,
-          "dropped": 9
-        },
-        "gecə|True": {
-          "n": 1440,
-          "median": 0.306,
-          "mad": 3.897,
-          "dropped": 2
-        },
-        "iş saatları|True": {
-          "n": 2400,
-          "median": 23.519,
-          "mad": 46.324,
-          "dropped": 63
-        },
-        "qeyri-iş günü|False": {
-          "n": 3000,
-          "median": 0.27,
-          "mad": 3.532,
-          "dropped": 4
-        },
-        "səhər tezdən|True": {
-          "n": 720,
-          "median": 0.362,
-          "mad": 3.715,
+          "median": 0.138,
+          "mad": 3.865,
           "dropped": 5
         }
       },
       "day_groups": {
         "axşam|True": {
           "days": 240,
-          "median_ratio": 0.9849,
-          "mad": 0.0266,
-          "dropped_days": 11
+          "median_ratio": 0.9816,
+          "mad": 0.024,
+          "dropped_days": 18
         },
         "gecə|True": {
           "days": 240,
-          "median_ratio": 0.9788,
-          "mad": 0.0325,
-          "dropped_days": 28
+          "median_ratio": 0.9789,
+          "mad": 0.0308,
+          "dropped_days": 32
         },
         "iş saatları|True": {
           "days": 240,
-          "median_ratio": 1.0058,
-          "mad": 0.0318,
-          "dropped_days": 91
+          "median_ratio": 0.9278,
+          "mad": 0.0662,
+          "dropped_days": 72
         },
         "qeyri-iş günü|False": {
           "days": 125,
-          "median_ratio": 0.9914,
-          "mad": 0.0155,
+          "median_ratio": 0.9896,
+          "mad": 0.0169,
           "dropped_days": 12
         },
         "səhər tezdən|True": {
           "days": 240,
           "median_ratio": 0.9728,
-          "mad": 0.0396,
-          "dropped_days": 24
+          "mad": 0.043,
+          "dropped_days": 18
+        }
+      }
+    },
+    {
+      "round": 3,
+      "kept": 7178,
+      "dropped": 1582,
+      "changed": 372,
+      "groups": {
+        "axşam|True": {
+          "n": 1200,
+          "median": 0.185,
+          "mad": 4.41,
+          "dropped": 11
+        },
+        "gecə|True": {
+          "n": 1440,
+          "median": 0.376,
+          "mad": 3.95,
+          "dropped": 4
+        },
+        "iş saatları|True": {
+          "n": 2400,
+          "median": 16.77,
+          "mad": 48.56,
+          "dropped": 58
+        },
+        "qeyri-iş günü|False": {
+          "n": 3000,
+          "median": 0.3,
+          "mad": 3.541,
+          "dropped": 3
+        },
+        "səhər tezdən|True": {
+          "n": 720,
+          "median": 0.064,
+          "mad": 3.922,
+          "dropped": 5
+        }
+      },
+      "day_groups": {
+        "axşam|True": {
+          "days": 240,
+          "median_ratio": 0.9816,
+          "mad": 0.0244,
+          "dropped_days": 19
+        },
+        "gecə|True": {
+          "days": 240,
+          "median_ratio": 0.979,
+          "mad": 0.0271,
+          "dropped_days": 37
+        },
+        "iş saatları|True": {
+          "days": 240,
+          "median_ratio": 0.9834,
+          "mad": 0.0331,
+          "dropped_days": 91
+        },
+        "qeyri-iş günü|False": {
+          "days": 125,
+          "median_ratio": 0.9887,
+          "mad": 0.015,
+          "dropped_days": 12
+        },
+        "səhər tezdən|True": {
+          "days": 240,
+          "median_ratio": 0.9703,
+          "mad": 0.0442,
+          "dropped_days": 19
+        }
+      }
+    },
+    {
+      "round": 4,
+      "kept": 7122,
+      "dropped": 1638,
+      "changed": 316,
+      "groups": {
+        "axşam|True": {
+          "n": 1200,
+          "median": 0.309,
+          "mad": 4.364,
+          "dropped": 10
+        },
+        "gecə|True": {
+          "n": 1440,
+          "median": 0.404,
+          "mad": 3.834,
+          "dropped": 3
+        },
+        "iş saatları|True": {
+          "n": 2400,
+          "median": 21.062,
+          "mad": 47.258,
+          "dropped": 63
+        },
+        "qeyri-iş günü|False": {
+          "n": 3000,
+          "median": 0.29,
+          "mad": 3.6,
+          "dropped": 4
+        },
+        "səhər tezdən|True": {
+          "n": 720,
+          "median": 0.278,
+          "mad": 3.88,
+          "dropped": 4
+        }
+      },
+      "day_groups": {
+        "axşam|True": {
+          "days": 240,
+          "median_ratio": 0.9852,
+          "mad": 0.0196,
+          "dropped_days": 25
+        },
+        "gecə|True": {
+          "days": 240,
+          "median_ratio": 0.9835,
+          "mad": 0.033,
+          "dropped_days": 28
+        },
+        "iş saatları|True": {
+          "days": 240,
+          "median_ratio": 0.9958,
+          "mad": 0.0238,
+          "dropped_days": 102
+        },
+        "qeyri-iş günü|False": {
+          "days": 125,
+          "median_ratio": 0.9923,
+          "mad": 0.0186,
+          "dropped_days": 11
+        },
+        "səhər tezdən|True": {
+          "days": 240,
+          "median_ratio": 0.9703,
+          "mad": 0.0446,
+          "dropped_days": 18
         }
       }
     }
   ],
+  "robust_skipped": false,
   "data_hash": "3fe4274d1dbe8816",
   "period_start": "2025-01-01 00:00:00",
   "period_end": "2025-12-31 23:00:00",
-  "fit_seconds": 8.43,
+  "fit_seconds": 4.86,
   "metrics": {
     "in_sample": {
       "n": 8760,
-      "mae": 13.514,
-      "rmse": 32.433,
-      "cv_rmse_pct": 23.678,
-      "nmbe_pct": 6.633
+      "mae": 13.823,
+      "rmse": 33.146,
+      "cv_rmse_pct": 24.198,
+      "nmbe_pct": 7.058
     },
     "cv_month": {
       "n": 8760,
-      "mae": 15.494,
-      "rmse": 35.059,
-      "cv_rmse_pct": 25.595,
-      "nmbe_pct": 5.841
+      "mae": 15.763,
+      "rmse": 35.258,
+      "cv_rmse_pct": 25.741,
+      "nmbe_pct": 5.488
     },
     "cv_month_clean": {
-      "n": 7260,
-      "mae": 7.633,
-      "rmse": 14.983,
-      "cv_rmse_pct": 13.808,
-      "nmbe_pct": -1.076
+      "n": 7122,
+      "mae": 7.682,
+      "rmse": 15.634,
+      "cv_rmse_pct": 14.966,
+      "nmbe_pct": -2.021
     },
-    "coverage_q85_clean": 0.8156
+    "coverage_q85_clean": 0.8455
   },
   "feature_cols": [
     "hour",
@@ -379,6 +380,9 @@
     "mad_k_neg": 5.0,
     "oof_folds": 6,
     "oof_block_days": 14,
+    "oof_n_estimators": 150,
+    "oof_learning_rate": 0.1,
+    "min_train_days": 14,
     "min_mad_kwh": 1.0,
     "imputed_weight": 0.0,
     "max_drop_frac": 0.35,
@@ -394,6 +398,6 @@
       "is_workday"
     ],
     "quantile_baseline": 0.5,
-    "quantile_upper": 0.85
+    "quantile_upper": 0.88
   }
 }

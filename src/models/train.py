@@ -69,11 +69,17 @@ def oof_baseline(X: pd.DataFrame, y: np.ndarray, keep: np.ndarray, feature_cols,
         folds = interleaved_folds(ts, config.oof_folds, config.oof_block_days)
     else:
         folds = contiguous_folds(len(X), config.oof_folds)
+    if len(np.unique(folds)) < 2:  # e.g. period shorter than two blocks
+        folds = contiguous_folds(len(X), config.oof_folds)
+    screen_cfg = ModelConfig.from_dict(dict(config.to_dict(), n_estimators=config.oof_n_estimators,
+                                            learning_rate=config.oof_learning_rate))
     pred = np.full(len(X), np.nan)
     for f in np.unique(folds):
         tr = (folds != f) & keep
         te = folds == f
-        m = BaselineModel(feature_cols, config)
+        if tr.sum() < 48:  # not enough training hours for this fold: leave it unscreened
+            continue
+        m = BaselineModel(feature_cols, screen_cfg)
         m.fit(X[tr], y[tr], sample_weight=None if w is None else w[tr], quantiles=("baseline",))
         pred[te] = m.predict(X[te])[C.BASELINE].to_numpy()
     return pred
@@ -172,7 +178,9 @@ def fit_baseline(feat_df: pd.DataFrame, feature_cols, config=None) -> BaselineMo
     ts = pd.to_datetime(df[C.TIMESTAMP]) if C.TIMESTAMP in df.columns else None
 
     history = []
-    for r in range(cfg.robust_rounds):
+    n_days = (ts.max() - ts.min()).days + 1 if ts is not None else len(df) // 24
+    rounds = cfg.robust_rounds if n_days >= cfg.min_train_days else 0
+    for r in range(rounds):
         oof = oof_baseline(X, y, keep, cols, cfg, w, ts)
         new_keep, stats = trim_mask(y - oof, groups, cfg)
         day_stats = {}
@@ -191,7 +199,7 @@ def fit_baseline(feat_df: pd.DataFrame, feature_cols, config=None) -> BaselineMo
     model.fit(X[keep], y[keep], sample_weight=w[keep])
     model.train_mask_ = pd.Series(keep, index=df.index if C.TIMESTAMP not in df else pd.Index(df[C.TIMESTAMP]))
     model.metadata = dict(
-        n_rows=int(len(df)), n_train=int(keep.sum()), robust=history, data_hash=data_hash(df),
+        n_rows=int(len(df)), n_train=int(keep.sum()), robust=history, robust_skipped=rounds < cfg.robust_rounds, data_hash=data_hash(df),
         period_start=str(df[C.TIMESTAMP].min()) if C.TIMESTAMP in df else None,
         period_end=str(df[C.TIMESTAMP].max()) if C.TIMESTAMP in df else None,
         fit_seconds=round(time.perf_counter() - t0, 2),
