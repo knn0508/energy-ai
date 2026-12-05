@@ -47,7 +47,10 @@ without edges → not a finding, not in headline savings); ml q_upper 0.88; ther
 no further ml threshold tuning without a QA scenario showing gain and no regression.
 
 **On resume — orchestrator, in order:**
-1. Read `coord/handoff/*/RESUME.md` and `status.sh`; review + merge any REVIEW_REQUIRED branches.
+1. Read `coord/handoff/*/RESUME.md` and `status.sh`. Unmerged at pause: **anomaly v4** (all-day detector;
+   claims public seeds 1–3 = 18/18 — NOT the private held-out) → review, then gate the merge on QA private
+   held-out seeds 102–109 vs v3 (merge only if no regression on fixed harness + 2025 output unchanged).
+   qa: nothing unmerged (REVIEW_REQUIRED = held-out run pending).
 2. **TOP RISK — held-out gap.** QA private held-out (partial, before pause): seed 100 recall 5/6, kWh bonus 3/6;
    seed 101 recall 4/6, bonus 4/6 (missed a night event and a workday-% event) — vs 7/7 on the fixed harness.
    ⇒ v3 partly fits the fixed scenarios. QA runs seeds 102–109 (command in coord/handoff/qa/RESUME.md), reports
