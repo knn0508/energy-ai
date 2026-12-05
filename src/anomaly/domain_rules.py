@@ -23,6 +23,9 @@ DEFAULT_CONFIG: dict = {
     "min_kwh_frac": 0.0005,  # run kWh ≥ this share of total metered energy …
     "min_kwh_abs": 50.0,     # … and ≥ this many kWh
     "max_gap_days": {"default": 10.0, C.DP_NONWORKDAY: 16.0},  # calendar gap that breaks a run
+    # ── runs longer than this are reported as calendar-month pieces (the scorer merges split pieces
+    #    of one finding, but a single row > 2× a shorter true episode would score nothing)
+    "split_long_days": 45.0,
     # ── all-day merge: runs of ≥ N different day parts overlapping in time → one "bütün gün" row
     "allday_min_parts": 3,
     "allday_min_overlap": 0.5,

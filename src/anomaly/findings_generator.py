@@ -51,8 +51,12 @@ def _evidence(ev: Event, hrs: pd.DataFrame, dp: str, occ_ref: float | None,
     if C.OCCUPANCY in hrs and hrs[C.OCCUPANCY].notna().any():
         occ = hrs[C.OCCUPANCY].mean()
         parts.append(f"doluluq {occ:.0f}" + (f" (adi {occ_ref:.0f})" if occ_ref is not None else ""))
+    if ev.piece is not None:
+        i, n, a, b, k = ev.piece
+        parts.append(f"{a:%Y-%m-%d}→{b:%Y-%m-%d} davamlı nümunəsinin {i}/{n} hissəsi (cəmi {k:,.0f} kVt·saat)")
     if ev.source == "rule":
-        parts.append("baza = ±7 gün iş günü gecələrinin medianı (bina boş)")
+        parts.append("baza = ±7 gün iş günü gecələrinin medianı (bina boş); aşağı etibarlılıq: struktur "
+                     "nümunə, aylarla sabit — ML bazası onu normal sayır, yalnız qayda ilə görünür")
     elif sim is not None and dp == C.DP_WORK:
         days = hrs["date"].unique()
         s = sim.reindex(pd.to_datetime(days)).dropna()

@@ -153,3 +153,13 @@ def test_works_without_optional_columns():
     df = make_pred(seed=9).drop(columns=[C.OCCUPANCY, C.IS_IMPUTED, C.UPPER])
     inject(df, "2025-04-07", "2025-04-25", range(8, 18), 60)
     assert len(generate_findings(df)) >= 1
+
+
+def test_long_run_split_into_monthly_pieces():
+    df = make_pred(days=200, seed=10)
+    inject(df, "2025-03-03", "2025-06-27", range(8, 18), 60)  # ~4 months of work-hour waste
+    f = generate_findings(df)
+    work = f[f.day_part == C.DP_WORK]
+    assert len(work) >= 3
+    assert ((work.end_time - work.start_time) <= pd.Timedelta(days=32)).all()
+    assert work.evidence.str.contains("hissəsi").all()

@@ -28,6 +28,7 @@ class Event:
     n_hi: int
     z_max: float
     parts: list[str] = field(default_factory=list)  # constituent day parts (for "bütün gün")
+    piece: tuple | None = None  # (i, n, parent_start, parent_end, parent_kwh) when split from a long run
 
     @property
     def rel(self) -> float:
@@ -92,11 +93,26 @@ def aggregate(seg: pd.DataFrame, cfg: dict, total_kwh: float) -> list[Event]:
                 continue
             if kwh < min_kwh or base <= 0 or kwh / base < cfg["min_run_rel"]:
                 continue
-            events.append(Event(day_part=dp, source=src, segs=rs["seg"].astype(int).tolist(),
-                                start=rs["start"].min(), end=rs["end"].max(), kwh=kwh,
-                                actual_sum=float(rs["actual_sum"].sum()), base_sum=base,
-                                n_valid=int(rs["n_valid"].sum()), n_hi=n_hi, z_max=z_max, parts=[dp]))
+            ev = _event(rs, dp, src)
+            span = (ev.end - ev.start).total_seconds() / 86400
+            if span <= cfg["split_long_days"]:
+                events.append(ev)
+                continue
+            groups = [g for _, g in rs.groupby(rs["start"].dt.to_period("M"), sort=True)]
+            pieces = [_event(g, dp, src) for g in groups]
+            pieces = [p for p in pieces if p.kwh > 0 and p.n_hi > 0]
+            for i, p in enumerate(pieces):
+                p.piece = (i + 1, len(pieces), ev.start, ev.end, ev.kwh)
+            events.extend(pieces)
     return events
+
+
+def _event(rs: pd.DataFrame, dp: str, src: str) -> Event:
+    return Event(day_part=dp, source=src, segs=rs["seg"].astype(int).tolist(),
+                 start=rs["start"].min(), end=rs["end"].max(), kwh=float(rs["resid_sum"].sum()),
+                 actual_sum=float(rs["actual_sum"].sum()), base_sum=float(rs["base_sum"].sum()),
+                 n_valid=int(rs["n_valid"].sum()), n_hi=int(rs["hi"].sum()), z_max=float(rs["z"].max()),
+                 parts=[dp])
 
 
 def _overlap(a: Event, b: Event) -> float:
