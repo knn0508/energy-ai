@@ -68,3 +68,9 @@ The dashboard uses only this.
 ## Change process
 Need a change? `msg.sh orchestrator "CONTRACT CHANGE REQUEST: ..."`. Orchestrator edits, merges to main,
 broadcasts. Then everyone `git merge main`.
+
+## 3b. Contamination-guard reference — `src.features.reference` (merged 0cd18ce)
+`reference_profile(feat, q=0.10, min_group=5)` → `ref_kwh, ref_n, ref_level`: low quantile of energy among
+similar hours (day type × hour × 3 °C temp bin, coarser fallback). Uses the target over the whole period →
+**analysis/detection only, never a model feature**. `ref_kwh` (q10) is biased LOW by design: use it to
+*detect / sanity-check* waste, never as the kWh counterfactual (excess vs q10 overstates kWh → fails ±30 %).
