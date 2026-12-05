@@ -78,3 +78,8 @@ similar hours (day type × hour × 3 °C temp bin, coarser fallback). Uses the t
 (`date, work_kwh, ref_kwh, ratio, excess_kwh, ref_n, ref_method, clean…`): work-hour kWh vs MEDIAN of the K
 closest-temperature measured workdays ≥14 days away. Median → `excess_kwh` IS a usable kWh estimate
 (on 2025 it reproduces the 6 EDA blocks at 0.92–1.12× EDA kWh). Detection/analysis only, not a model feature.
+
+## 2b. Loader metadata (merged 2a40747)
+`load_dataset()` returns `df.attrs["load_notes"]` (list of human-readable conversions: units, sub-hourly
+aggregation, merged cells, dropped rows, de-cumulation) and `df.attrs["source_columns"]`; `preprocess()` keeps
+attrs; `validate()` surfaces them as warnings. Pipeline/dashboard should show these notes to the user.
