@@ -243,3 +243,160 @@ def test_speed(real_df):
     validate(real_df)
     preprocess(real_df)
     assert time.perf_counter() - t < 2
+
+
+# ── robustness: odd shapes the hidden file may have
+def _hourly_frame(n=24 * 14, seed=0):
+    rng = np.random.default_rng(seed)
+    ts = pd.date_range("2026-02-02", periods=n, freq="h")
+    e = 40 + 300 * ((ts.hour >= 8) & (ts.hour < 18)) + rng.normal(0, 5, n)
+    return ts, e.round(3), (5 + rng.normal(0, 1, n)).round(2)
+
+
+def test_15min_energy_summed_to_hourly(tmp_path):
+    ts, e, t = _hourly_frame()
+    q = pd.date_range(ts[0], periods=len(ts) * 4, freq="15min")
+    parts = np.repeat(e / 4, 4)
+    df = pd.DataFrame({"Tarix və saat": q.strftime("%Y-%m-%d %H:%M"), "Sərfiyyat (kVt·saat)": parts,
+                       "Temperatur (°C)": np.repeat(t, 4)})
+    d = load_dataset(_write_csv(df, tmp_path / "q.csv"))
+    assert len(d) == len(ts) and (d[TIMESTAMP].to_numpy() == ts.to_numpy()).all()
+    np.testing.assert_allclose(d[ENERGY], e, rtol=1e-9)
+    np.testing.assert_allclose(d[TEMP], t)
+    assert any("sub-hourly" in n for n in d.attrs["load_notes"])
+    assert not d[IS_IMPUTED].any()
+
+
+def test_15min_missing_interval_scaled_and_flagged(tmp_path):
+    ts, e, t = _hourly_frame(48)
+    q = pd.date_range(ts[0], periods=len(ts) * 4, freq="15min")
+    df = pd.DataFrame({"timestamp": q, "energy (kWh)": np.repeat(e / 4, 4), "temp": 1.0}).drop(index=[9])
+    d = load_dataset(_write_csv(df, tmp_path / "q.csv", sep=","))
+    assert len(d) == 48
+    np.testing.assert_allclose(d[ENERGY], e, rtol=1e-9)  # hour 2: 3 quarters scaled by 4/3
+    assert d[IS_IMPUTED].sum() == 1 and d[IS_IMPUTED].iloc[2]
+
+
+def test_15min_power_kw_is_averaged(tmp_path):
+    ts, e, t = _hourly_frame()
+    q = pd.date_range(ts[0], periods=len(ts) * 4, freq="15min")
+    df = pd.DataFrame({"Date": q.strftime("%d.%m.%Y %H:%M"), "Active load (kW)": np.repeat(e, 4),
+                       "Outdoor temperature": np.repeat(t, 4)})
+    d = load_dataset(_write_csv(df, tmp_path / "kw.csv", sep=";"))
+    np.testing.assert_allclose(d[ENERGY], e)
+    assert any("kW" in n for n in d.attrs["load_notes"])
+
+
+def test_mwh_converted(tmp_path):
+    ts, e, t = _hourly_frame(48)
+    df = pd.DataFrame({"Datetime": ts, "Consumption (MWh)": e / 1000, "Temp °C": t})
+    d = load_dataset(_write_csv(df, tmp_path / "m.csv", sep=","))
+    np.testing.assert_allclose(d[ENERGY], e, rtol=1e-9)
+
+
+def test_hourly_kw_unchanged(tmp_path):
+    ts, e, t = _hourly_frame(48)
+    df = pd.DataFrame({"Tarix": ts.strftime("%Y-%m-%d"), "Saat": ts.strftime("%H:%M"),
+                       "Elektrik yükü (kVt)": e, "Temperatur": t})
+    d = load_dataset(_write_csv(df, tmp_path / "kw.csv"))
+    np.testing.assert_allclose(d[ENERGY], e)
+
+
+def test_two_header_rows_units_row(tmp_path):
+    """Temperature column is only identifiable via the second (units) header row."""
+    ts, e, t = _hourly_frame(72)
+    rows = [["Hesabat: bina A", "", "", "", ""], [""] * 5,
+            ["Date", "Hour", "Consumption", "Outside", "Staff"],
+            ["", "", "kWh", "temperature °C", "persons"]]
+    rows += [[a, b, c, f, 10] for a, b, c, f in zip(ts.strftime("%Y-%m-%d"), ts.strftime("%H:%M"), e, t)]
+    p = tmp_path / "two.xlsx"
+    pd.DataFrame(rows).to_excel(p, index=False, header=False)
+    d = load_dataset(p)
+    assert len(d) == 72
+    np.testing.assert_allclose(d[ENERGY], e)
+    np.testing.assert_allclose(d[TEMP], t)
+    assert (d[OCCUPANCY] == 10).all()
+
+
+def test_units_row_below_full_header(tmp_path):
+    ts, e, t = _hourly_frame(48)
+    df = pd.DataFrame({"Tarix": ts.strftime("%Y-%m-%d"), "Saat": ts.strftime("%H:%M"),
+                       "Elektrik enerjisi": e, "Xarici temperatur": t})
+    p = tmp_path / "u.csv"
+    with open(p, "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f, delimiter=";")
+        w.writerow(df.columns)
+        w.writerow(["", "", "MWh", "°C"])
+        w.writerows(df.assign(**{"Elektrik enerjisi": e / 1000}).itertuples(index=False))
+    d = load_dataset(p)
+    np.testing.assert_allclose(d[ENERGY], e, rtol=1e-9)
+
+
+def test_merged_cells_and_totals_row_xlsx(tmp_path):
+    from openpyxl import Workbook
+    ts, e, t = _hourly_frame(72)
+    wb = Workbook()
+    ws = wb.active
+    ws.append(["ENERJİ İSTEHLAKI"])
+    ws.merge_cells("A1:E1")
+    ws.append(["Tarix", "Saat", "Elektrik enerjisi sərfiyyatı (kVt·saat)", "Xarici temperatur (°C)", "Qeyd"])
+    for i, (x, ei, ti) in enumerate(zip(ts, e, t)):
+        ws.append([x.to_pydatetime() if x.hour == 0 else None, f"{x.hour:02d}:00", float(ei), float(ti), None])
+    for day in range(3):  # date cell merged vertically over the day's 24 rows
+        r0 = 3 + day * 24
+        ws.merge_cells(start_row=r0, start_column=1, end_row=r0 + 23, end_column=1)
+    ws.append(["Cəmi", None, float(e.sum()), None, None])
+    ws.append([])
+    ws.append(["Hazırladı: enerji şöbəsi"])
+    p = tmp_path / "merged.xlsx"
+    wb.save(p)
+    d = load_dataset(p)
+    assert len(d) == 72 and (d[TIMESTAMP].to_numpy() == ts.to_numpy()).all()
+    np.testing.assert_allclose(d[ENERGY], e)
+    assert abs(d[ENERGY].sum() - e.sum()) < 1e-6  # totals row not counted
+
+
+def test_totals_row_csv(tmp_path, raw_table, real_df):
+    t = pd.concat([raw_table, pd.DataFrame([{raw_table.columns[0]: "CƏMİ",
+                                             raw_table.columns[2]: "1199912.91"}])])
+    d = load_dataset(_write_csv(t, tmp_path / "tot.csv"))
+    _assert_matches_real(d, real_df)
+
+
+def test_cumulative_register(tmp_path):
+    ts, e, t = _hourly_frame(48)
+    reg = 100000 + np.cumsum(e)
+    df = pd.DataFrame({"Tarix": ts.strftime("%Y-%m-%d %H:%M"), "Sayğac göstəricisi (kVt·saat)": reg,
+                       "Temperatur": t})
+    d = load_dataset(_write_csv(df, tmp_path / "c.csv"))
+    assert len(d) == 47
+    np.testing.assert_allclose(d[ENERGY], e[1:], rtol=1e-9)
+    assert any("cumulative" in n for n in d.attrs["load_notes"])
+
+
+def test_real_file_not_decumulated_or_converted(real_df):
+    assert not any("cumulative" in n or "converted" in n or "sub-hourly" in n
+                   for n in real_df.attrs.get("load_notes", []))
+
+
+@pytest.mark.parametrize("suffix", ["+04:00", "Z"])
+def test_timezone_aware_strings_to_baku_local(tmp_path, suffix):
+    ts, e, t = _hourly_frame(24)
+    stamps = (ts - pd.Timedelta("4h")).strftime("%Y-%m-%dT%H:%M:%S") + "Z" if suffix == "Z" \
+        else ts.strftime("%Y-%m-%dT%H:%M:%S") + suffix
+    df = pd.DataFrame({"timestamp": stamps, "kWh": e, "temperature": t})
+    d = load_dataset(_write_csv(df, tmp_path / "tz.csv", sep=","))
+    assert (d[TIMESTAMP].to_numpy() == ts.to_numpy()).all()
+
+
+def test_validator_reports_load_notes(tmp_path):
+    ts, e, t = _hourly_frame(48)
+    q = pd.date_range(ts[0], periods=len(ts) * 4, freq="15min")
+    df = pd.DataFrame({"timestamp": q, "energy (kWh)": np.repeat(e / 4, 4), "temp": 1.0})
+    r = validate(load_dataset(_write_csv(df, tmp_path / "q.csv", sep=",")))
+    assert any("loader: sub-hourly" in w for w in r.warnings)
+    assert "energy_kwh←energy (kWh)" in r.stats["source_columns"]
+
+
+def test_preprocess_keeps_attrs(real_df):
+    assert preprocess(real_df).attrs["source_columns"] == real_df.attrs["source_columns"]
