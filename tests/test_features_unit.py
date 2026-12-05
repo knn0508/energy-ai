@@ -161,3 +161,52 @@ def test_e2e_long_energy_gap(canon):
     for c in ("hour", "day_part", C.IS_WORKDAY, "cdh"):
         assert (out.loc[keep, c].to_numpy() == ref.loc[keep, c].to_numpy()).all()
     assert np.isnan(out.loc[gap[C.ENERGY].isna(), "kwh_per_person"]).all()
+
+
+# ── Reference (contamination guard) helpers
+
+def test_reference_keys():
+    df = synth(hours=3)
+    df[C.TEMP] = [-0.5, 2.9, 3.0]
+    out, cols = build_features(df)
+    assert list(out["temp_bin"]) == [-3, 0, 3]
+    assert out["ref_key"].iloc[0] == f"{out['day_type_key'].iloc[0]}|00|-3"
+    assert not {"temp_bin", "day_type_key", "ref_key"} & set(cols)
+
+
+def test_reference_profile_quantile_and_fallback():
+    from src.features import reference_profile
+    df = synth(start="2030-03-04", hours=24 * 14)  # Mon, two full weeks
+    df[C.TEMP] = 20.0
+    df[C.ENERGY] = 100.0
+    df.loc[df[C.TIMESTAMP].dt.hour == 2, C.ENERGY] = np.arange(14) + 10.0  # one per day
+    df.loc[0, C.TEMP] = 40.0  # lone row in its temp bin -> must fall back
+    feat, _ = build_features(df)
+    prof = reference_profile(feat, q=0.0, min_group=5)
+    wd2 = (feat["hour"] == 2) & feat[C.IS_WORKDAY] & (feat.index > 0)
+    assert prof.loc[wd2, "ref_level"].eq("ref_key").all()
+    assert prof.loc[wd2, "ref_kwh"].eq(prof.loc[wd2, "ref_kwh"].iloc[0]).all()
+    assert prof.loc[0, "ref_level"] == "ref_key_hour"
+    assert prof["ref_kwh"].notna().all()
+
+
+def test_reference_ignores_nan_and_imputed():
+    from src.features import reference_profile
+    df = synth(hours=24 * 7)
+    df[C.TEMP] = 20.0
+    df[C.ENERGY] = 50.0
+    df[C.IS_IMPUTED] = False
+    df.loc[:5, C.ENERGY] = np.nan
+    df.loc[24:30, C.ENERGY] = 1.0
+    df.loc[24:30, C.IS_IMPUTED] = True
+    feat, _ = build_features(df)
+    prof = reference_profile(feat, q=0.0, min_group=1)
+    assert (prof["ref_kwh"] == 50.0).all()
+
+
+def test_reference_on_real_file_below_actual(canon):
+    from src.features import reference_profile
+    feat, _ = build_features(canon)
+    prof = reference_profile(feat, q=0.10)
+    assert prof["ref_kwh"].notna().all()
+    assert (prof["ref_kwh"] <= feat[C.ENERGY].fillna(np.inf)).mean() > 0.85
