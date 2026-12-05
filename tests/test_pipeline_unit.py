@@ -243,3 +243,14 @@ def test_cli_subprocess_smoke_real_file(tmp_path):
     df = pd.read_excel(out)
     assert list(df.columns) == C.EXPORT_COLUMNS and len(df) <= C.MAX_FINDINGS
     assert "Ümumi icra müddəti" in proc.stdout
+
+
+RUNTIME_BUDGET_S = 60.0  # hackathon-day target: whole pipeline on a full-year file in < 60 s
+
+
+@pytest.mark.skipif(not REAL_FILE.exists(), reason="real dataset not present")
+def test_runtime_budget_real_file(tmp_path):
+    """run() on the real 8760-row file, fit-on-arrival + export, must stay under the 60 s budget."""
+    res = orchestrator.run(REAL_FILE, tmp_path / "findings.xlsx", PipelineConfig())
+    assert res.model_source == "fit-on-arrival"
+    assert res.timings["total"] < RUNTIME_BUDGET_S, res.timings
