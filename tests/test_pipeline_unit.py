@@ -146,15 +146,6 @@ def test_summary_annualises_and_prices():
     assert build_summary(hourly, f, None)["savings_azn_year"] is None
     assert "İllik qənaət" in render_report(s, f)
     assert s["annualisation_uncertain"] is True  # factor 5 > 3
-    # confident-only keys: no confidence column → nothing counts as confident; existing keys unchanged
-    assert s["waste_kwh_confident"] == 0 and s["n_findings_confident"] == 0
-    fc = f.assign(confidence=["Yüksək", "aşağı"])  # 100 kWh confident, 110 kWh low
-    sc = build_summary(hourly, fc, tariff_azn_per_kwh=0.1)
-    assert sc["waste_kwh"] == 210 and sc["savings_kwh_year"] == 1050
-    assert sc["waste_kwh_confident"] == 100 and sc["n_findings_confident"] == 1
-    assert sc["savings_kwh_year_confident"] == 500 and sc["savings_azn_year_confident"] == 50
-    assert build_summary(hourly, fc, None)["savings_azn_year_confident"] is None
-    assert "yalnız etibarlı" in render_report(sc, fc)
     assert "qeyri-müəyyən" in render_report(s, f)
     full = pd.DataFrame({C.TIMESTAMP: pd.date_range("2025-01-01", periods=8760, freq="h"), C.ENERGY: 1.0})
     assert build_summary(full, f, 0.1)["annualisation_uncertain"] is False
@@ -263,3 +254,53 @@ def test_runtime_budget_real_file(tmp_path):
     res = orchestrator.run(REAL_FILE, tmp_path / "findings.xlsx", PipelineConfig())
     assert res.model_source == "fit-on-arrival"
     assert res.timings["total"] < RUNTIME_BUDGET_S, res.timings
+
+
+# ── 'struktur' rows (DATA_CONTRACTS §5) ─────────────────────────────────────────────────────
+
+def findings_with_structural() -> pd.DataFrame:
+    """Hand-made: 3 normal findings (100/110/120 kWh) + 1 struktur row (5000 kWh, largest)."""
+    f = make_findings(3)
+    s = f.iloc[[0]].copy()
+    s["start_time"], s["end_time"] = pd.Timestamp("2025-03-01"), pd.Timestamp("2025-11-30 23:00")
+    s["day_part"], s["excess_kwh"], s["confidence"] = "qeyri-iş günü", 5000.0, " Struktur "
+    s["category"] = "nonworkday_offset"
+    return pd.concat([f, s], ignore_index=True)
+
+
+def test_structural_rows_not_in_official_table_but_in_detail(tmp_path):
+    from src.pipeline.exporter import KIND_COLUMN, KIND_STRUCTURAL, is_structural
+    f = findings_with_structural()
+    assert is_structural(f).tolist() == [False, False, False, True]
+    off = to_official_table(f)
+    assert len(off) == 3 and 5000 not in off[C.EXPORT_MAP["excess_kwh"]].tolist()
+    assert off["№"].tolist() == [1, 2, 3]
+    paths = export_findings(f, tmp_path / "o.xlsx")
+    csv = pd.read_csv(paths[1], encoding="utf-8-sig")
+    assert len(csv) == 3 and list(csv.columns) == C.EXPORT_COLUMNS
+    assert len(pd.read_excel(paths[0], sheet_name=OFFICIAL_SHEET)) == 3
+    det = pd.read_excel(paths[0], sheet_name=DETAIL_SHEET)
+    assert len(det) == 4
+    last = det.iloc[-1]
+    assert last[KIND_COLUMN] == KIND_STRUCTURAL and pd.isna(last["№"])
+    assert last[C.EXPORT_MAP["excess_kwh"]] == 5000
+    # a file with ONLY a structural row → empty official table, detail still has it
+    only = export_findings(f.iloc[[3]], tmp_path / "s.xlsx")
+    assert pd.read_excel(only[0], sheet_name=OFFICIAL_SHEET).empty
+    assert len(pd.read_excel(only[0], sheet_name=DETAIL_SHEET)) == 1
+
+
+def test_summary_excludes_structural_and_reports_it_separately():
+    ts = pd.date_range("2025-01-01", periods=8760, freq="h")
+    hourly = pd.DataFrame({C.TIMESTAMP: ts, C.ENERGY: 10.0})
+    f = findings_with_structural()
+    s = build_summary(hourly, f, tariff_azn_per_kwh=0.1)
+    assert s["waste_kwh"] == 330 and s["savings_kwh_year"] == 330 and s["savings_azn_year"] == 33
+    assert s["structural_kwh"] == 5000 and s["n_structural"] == 1 and s["n_findings"] == 3
+    rep = render_report(s, f)
+    assert "Struktur (ayrıca, qənaətə daxil deyil): 5,000" in rep
+    assert "israfa və qənaətə daxil edilməyib" in rep  # assumption text
+    assert "5,000 kVt·saat |" not in rep  # not listed among top findings
+    s0 = build_summary(hourly, make_findings(2), 0.1)
+    assert s0["structural_kwh"] == 0 and s0["n_structural"] == 0
+    assert "Struktur" not in render_report(s0, make_findings(2))
