@@ -1,0 +1,716 @@
+{
+ "total_kwh": 1199912.9,
+ "n_workdays": 240,
+ "profile_median_by_hour": {
+  "bayram (həftə içi)": {
+   "0": 46.6,
+   "1": 45.8,
+   "2": 47.6,
+   "3": 45.2,
+   "4": 46.0,
+   "5": 47.1,
+   "6": 45.6,
+   "7": 45.8,
+   "8": 46.3,
+   "9": 43.9,
+   "10": 48.0,
+   "11": 44.6,
+   "12": 44.4,
+   "13": 44.1,
+   "14": 45.3,
+   "15": 45.8,
+   "16": 46.1,
+   "17": 45.1,
+   "18": 44.9,
+   "19": 46.6,
+   "20": 45.8,
+   "21": 47.2,
+   "22": 44.0,
+   "23": 45.1
+  },
+  "həftəsonu": {
+   "0": 45.0,
+   "1": 45.1,
+   "2": 45.4,
+   "3": 45.6,
+   "4": 45.7,
+   "5": 45.2,
+   "6": 46.1,
+   "7": 45.2,
+   "8": 45.2,
+   "9": 45.0,
+   "10": 44.8,
+   "11": 45.2,
+   "12": 45.1,
+   "13": 45.4,
+   "14": 44.8,
+   "15": 44.9,
+   "16": 44.3,
+   "17": 45.3,
+   "18": 45.2,
+   "19": 44.8,
+   "20": 44.8,
+   "21": 45.2,
+   "22": 45.1,
+   "23": 45.0
+  },
+  "iş günü": {
+   "0": 37.8,
+   "1": 38.7,
+   "2": 39.3,
+   "3": 39.0,
+   "4": 39.1,
+   "5": 38.3,
+   "6": 38.4,
+   "7": 38.4,
+   "8": 276.5,
+   "9": 360.1,
+   "10": 360.4,
+   "11": 360.6,
+   "12": 355.1,
+   "13": 338.0,
+   "14": 356.1,
+   "15": 359.2,
+   "16": 351.7,
+   "17": 318.3,
+   "18": 174.4,
+   "19": 95.3,
+   "20": 39.7,
+   "21": 38.8,
+   "22": 37.9,
+   "23": 38.8
+  }
+ },
+ "workday_night_median": 38.7,
+ "nonworkday_median": 45.2,
+ "workhour_median": 342.3,
+ "base_load_p05": 34.0,
+ "share_kwh_in_work_hours": 73.5,
+ "monthly_mean_by_dtype": {
+  "bayram (həftə içi)": {
+   "1": 51.3,
+   "2": NaN,
+   "3": 44.5,
+   "4": 43.4,
+   "5": 42.8,
+   "6": 45.5,
+   "7": NaN,
+   "8": NaN,
+   "9": NaN,
+   "10": NaN,
+   "11": 44.0,
+   "12": 49.9
+  },
+  "həftəsonu": {
+   "1": 50.5,
+   "2": 49.7,
+   "3": 45.6,
+   "4": 41.4,
+   "5": 42.6,
+   "6": 44.7,
+   "7": 46.7,
+   "8": 44.6,
+   "9": 41.6,
+   "10": 41.7,
+   "11": 47.6,
+   "12": 49.0
+  },
+  "iş günü": {
+   "1": 194.7,
+   "2": 165.5,
+   "3": 144.3,
+   "4": 163.3,
+   "5": 164.1,
+   "6": 223.1,
+   "7": 260.5,
+   "8": 223.8,
+   "9": 187.8,
+   "10": 141.2,
+   "11": 168.4,
+   "12": 166.7
+  }
+ },
+ "monthly_temp": {
+  "1": 2.2,
+  "2": 4.0,
+  "3": 8.7,
+  "4": 15.1,
+  "5": 21.5,
+  "6": 26.2,
+  "7": 27.8,
+  "8": 26.0,
+  "9": 21.2,
+  "10": 14.7,
+  "11": 8.3,
+  "12": 3.7
+ },
+ "kwh_per_person_workhours": 0.328,
+ "residual_mad_by_daypart": {
+  "axşam": 4.2,
+  "gecə": 3.5,
+  "iş saatları": 16.8,
+  "səhər tezdən": 3.6
+ },
+ "workhour_candidates": [
+  {
+   "start": "2025-06-23",
+   "end": "2025-07-18",
+   "day_part": "iş saatları",
+   "hours": "08:00–17:59",
+   "n_workdays": 19,
+   "excess_kwh": 24439.0,
+   "excess_kwh_pos": 24463.0,
+   "mean_load": 587.6,
+   "mean_baseline": 458.9,
+   "excess_pct": 28.0,
+   "temp_range": [
+    27.1,
+    28.0
+   ],
+   "occ_mean": 1121.0,
+   "occ_ref_mean": 1123.0,
+   "peak_hour_excess": {
+    "15": 155.0,
+    "16": 150.0,
+    "17": 146.0
+   },
+   "share_hours_above_base": 99.0
+  },
+  {
+   "start": "2025-08-25",
+   "end": "2025-09-26",
+   "day_part": "iş saatları",
+   "hours": "08:00–17:59",
+   "n_workdays": 25,
+   "excess_kwh": 16989.0,
+   "excess_kwh_pos": 17022.0,
+   "mean_load": 404.5,
+   "mean_baseline": 336.6,
+   "excess_pct": 20.2,
+   "temp_range": [
+    19.1,
+    24.9
+   ],
+   "occ_mean": 1123.0,
+   "occ_ref_mean": 1125.0,
+   "peak_hour_excess": {
+    "16": 79.0,
+    "13": 77.0,
+    "12": 74.0
+   },
+   "share_hours_above_base": 98.0
+  },
+  {
+   "start": "2025-04-07",
+   "end": "2025-05-06",
+   "day_part": "iş saatları",
+   "hours": "08:00–17:59",
+   "n_workdays": 22,
+   "excess_kwh": 12525.0,
+   "excess_kwh_pos": 12704.0,
+   "mean_load": 329.0,
+   "mean_baseline": 272.1,
+   "excess_pct": 20.9,
+   "temp_range": [
+    13.2,
+    19.6
+   ],
+   "occ_mean": 1119.0,
+   "occ_ref_mean": 1117.0,
+   "peak_hour_excess": {
+    "15": 83.0,
+    "16": 70.0,
+    "17": 67.0
+   },
+   "share_hours_above_base": 92.0
+  },
+  {
+   "start": "2025-11-12",
+   "end": "2025-11-28",
+   "day_part": "iş saatları",
+   "hours": "08:00–17:59",
+   "n_workdays": 13,
+   "excess_kwh": 7658.0,
+   "excess_kwh_pos": 7774.0,
+   "mean_load": 343.5,
+   "mean_baseline": 284.6,
+   "excess_pct": 20.7,
+   "temp_range": [
+    6.0,
+    8.9
+   ],
+   "occ_mean": 1119.0,
+   "occ_ref_mean": 1123.0,
+   "peak_hour_excess": {
+    "9": 88.0,
+    "10": 70.0,
+    "16": 64.0
+   },
+   "share_hours_above_base": 95.0
+  },
+  {
+   "start": "2025-01-21",
+   "end": "2025-01-31",
+   "day_part": "iş saatları",
+   "hours": "08:00–17:59",
+   "n_workdays": 9,
+   "excess_kwh": 6166.0,
+   "excess_kwh_pos": 6208.0,
+   "mean_load": 403.3,
+   "mean_baseline": 334.8,
+   "excess_pct": 20.5,
+   "temp_range": [
+    2.1,
+    2.6
+   ],
+   "occ_mean": 1126.0,
+   "occ_ref_mean": 1116.0,
+   "peak_hour_excess": {
+    "9": 117.0,
+    "11": 80.0,
+    "13": 78.0
+   },
+   "share_hours_above_base": 94.0
+  },
+  {
+   "start": "2025-08-13",
+   "end": "2025-08-20",
+   "day_part": "iş saatları",
+   "hours": "08:00–17:59",
+   "n_workdays": 6,
+   "excess_kwh": 3670.0,
+   "excess_kwh_pos": 3763.0,
+   "mean_load": 498.1,
+   "mean_baseline": 436.9,
+   "excess_pct": 14.0,
+   "temp_range": [
+    25.6,
+    26.4
+   ],
+   "occ_mean": 1115.0,
+   "occ_ref_mean": 1124.0,
+   "peak_hour_excess": {
+    "15": 100.0,
+    "11": 81.0,
+    "17": 79.0
+   },
+   "share_hours_above_base": 90.0
+  },
+  {
+   "start": "2025-11-04",
+   "end": "2025-11-06",
+   "day_part": "iş saatları",
+   "hours": "08:00–17:59",
+   "n_workdays": 3,
+   "excess_kwh": 1136.0,
+   "excess_kwh_pos": 1196.0,
+   "mean_load": 307.3,
+   "mean_baseline": 269.4,
+   "excess_pct": 14.1,
+   "temp_range": [
+    10.1,
+    10.5
+   ],
+   "occ_mean": 1122.0,
+   "occ_ref_mean": 1119.0,
+   "peak_hour_excess": {
+    "12": 72.0,
+    "15": 59.0,
+    "10": 55.0
+   },
+   "share_hours_above_base": 83.0
+  },
+  {
+   "start": "2025-01-15",
+   "end": "2025-01-16",
+   "day_part": "iş saatları",
+   "hours": "08:00–17:59",
+   "n_workdays": 2,
+   "excess_kwh": 960.0,
+   "excess_kwh_pos": 960.0,
+   "mean_load": 384.6,
+   "mean_baseline": 336.6,
+   "excess_pct": 14.3,
+   "temp_range": [
+    2.0,
+    2.0
+   ],
+   "occ_mean": 1129.0,
+   "occ_ref_mean": 1114.0,
+   "peak_hour_excess": {
+    "11": 84.0,
+    "17": 80.0,
+    "16": 62.0
+   },
+   "share_hours_above_base": 95.0
+  }
+ ],
+ "nonworkday_runs": [
+  {
+   "start": "2025-01-03",
+   "end": "2025-01-03",
+   "day_part": "qeyri-iş günü",
+   "label": "qeyri-iş günü ortalama artıq",
+   "n_days": 1,
+   "mean_res": 2.1
+  },
+  {
+   "start": "2025-06-16",
+   "end": "2025-06-16",
+   "day_part": "qeyri-iş günü",
+   "label": "qeyri-iş günü ortalama artıq",
+   "n_days": 1,
+   "mean_res": 3.3
+  },
+  {
+   "start": "2025-07-20",
+   "end": "2025-08-02",
+   "day_part": "qeyri-iş günü",
+   "label": "qeyri-iş günü ortalama artıq",
+   "n_days": 4,
+   "mean_res": 2.7
+  },
+  {
+   "start": "2025-11-16",
+   "end": "2025-11-16",
+   "day_part": "qeyri-iş günü",
+   "label": "qeyri-iş günü ortalama artıq",
+   "n_days": 1,
+   "mean_res": 2.8
+  },
+  {
+   "start": "2025-11-29",
+   "end": "2025-11-30",
+   "day_part": "qeyri-iş günü",
+   "label": "qeyri-iş günü ortalama artıq",
+   "n_days": 2,
+   "mean_res": 2.9
+  }
+ ],
+ "workday_gecə_runs": [
+  {
+   "start": "2025-02-12",
+   "end": "2025-02-12",
+   "day_part": "gecə",
+   "label": "iş günü gecə artıq",
+   "n_days": 1,
+   "mean_res": 5.2
+  },
+  {
+   "start": "2025-11-17",
+   "end": "2025-11-26",
+   "day_part": "gecə",
+   "label": "iş günü gecə artıq",
+   "n_days": 3,
+   "mean_res": 4.2
+  }
+ ],
+ "workday_səhər tezdən_runs": [
+  {
+   "start": "2025-01-07",
+   "end": "2025-01-07",
+   "day_part": "səhər tezdən",
+   "label": "iş günü səhər tezdən artıq",
+   "n_days": 1,
+   "mean_res": 4.1
+  },
+  {
+   "start": "2025-01-23",
+   "end": "2025-01-23",
+   "day_part": "səhər tezdən",
+   "label": "iş günü səhər tezdən artıq",
+   "n_days": 1,
+   "mean_res": 4.9
+  },
+  {
+   "start": "2025-02-17",
+   "end": "2025-02-17",
+   "day_part": "səhər tezdən",
+   "label": "iş günü səhər tezdən artıq",
+   "n_days": 1,
+   "mean_res": 5.5
+  },
+  {
+   "start": "2025-02-26",
+   "end": "2025-02-26",
+   "day_part": "səhər tezdən",
+   "label": "iş günü səhər tezdən artıq",
+   "n_days": 1,
+   "mean_res": 6.3
+  },
+  {
+   "start": "2025-05-14",
+   "end": "2025-05-14",
+   "day_part": "səhər tezdən",
+   "label": "iş günü səhər tezdən artıq",
+   "n_days": 1,
+   "mean_res": 4.5
+  },
+  {
+   "start": "2025-07-01",
+   "end": "2025-07-01",
+   "day_part": "səhər tezdən",
+   "label": "iş günü səhər tezdən artıq",
+   "n_days": 1,
+   "mean_res": 5.6
+  },
+  {
+   "start": "2025-07-18",
+   "end": "2025-08-05",
+   "day_part": "səhər tezdən",
+   "label": "iş günü səhər tezdən artıq",
+   "n_days": 4,
+   "mean_res": 5.5
+  },
+  {
+   "start": "2025-11-17",
+   "end": "2025-11-21",
+   "day_part": "səhər tezdən",
+   "label": "iş günü səhər tezdən artıq",
+   "n_days": 2,
+   "mean_res": 7.0
+  }
+ ],
+ "workday_axşam_runs": [
+  {
+   "start": "2025-01-09",
+   "end": "2025-01-16",
+   "day_part": "axşam",
+   "label": "iş günü axşam artıq",
+   "n_days": 3,
+   "mean_res": 7.3
+  },
+  {
+   "start": "2025-01-31",
+   "end": "2025-01-31",
+   "day_part": "axşam",
+   "label": "iş günü axşam artıq",
+   "n_days": 1,
+   "mean_res": 5.9
+  },
+  {
+   "start": "2025-02-18",
+   "end": "2025-02-18",
+   "day_part": "axşam",
+   "label": "iş günü axşam artıq",
+   "n_days": 1,
+   "mean_res": 4.1
+  },
+  {
+   "start": "2025-03-18",
+   "end": "2025-03-18",
+   "day_part": "axşam",
+   "label": "iş günü axşam artıq",
+   "n_days": 1,
+   "mean_res": 9.3
+  },
+  {
+   "start": "2025-05-14",
+   "end": "2025-05-14",
+   "day_part": "axşam",
+   "label": "iş günü axşam artıq",
+   "n_days": 1,
+   "mean_res": 4.5
+  },
+  {
+   "start": "2025-06-27",
+   "end": "2025-07-03",
+   "day_part": "axşam",
+   "label": "iş günü axşam artıq",
+   "n_days": 2,
+   "mean_res": 5.5
+  },
+  {
+   "start": "2025-07-15",
+   "end": "2025-07-15",
+   "day_part": "axşam",
+   "label": "iş günü axşam artıq",
+   "n_days": 1,
+   "mean_res": 4.7
+  },
+  {
+   "start": "2025-07-28",
+   "end": "2025-08-07",
+   "day_part": "axşam",
+   "label": "iş günü axşam artıq",
+   "n_days": 4,
+   "mean_res": 5.2
+  },
+  {
+   "start": "2025-09-01",
+   "end": "2025-09-02",
+   "day_part": "axşam",
+   "label": "iş günü axşam artıq",
+   "n_days": 2,
+   "mean_res": 4.3
+  },
+  {
+   "start": "2025-09-23",
+   "end": "2025-09-23",
+   "day_part": "axşam",
+   "label": "iş günü axşam artıq",
+   "n_days": 1,
+   "mean_res": 4.8
+  },
+  {
+   "start": "2025-10-01",
+   "end": "2025-10-01",
+   "day_part": "axşam",
+   "label": "iş günü axşam artıq",
+   "n_days": 1,
+   "mean_res": 4.3
+  },
+  {
+   "start": "2025-10-13",
+   "end": "2025-10-13",
+   "day_part": "axşam",
+   "label": "iş günü axşam artıq",
+   "n_days": 1,
+   "mean_res": 6.3
+  },
+  {
+   "start": "2025-10-24",
+   "end": "2025-10-24",
+   "day_part": "axşam",
+   "label": "iş günü axşam artıq",
+   "n_days": 1,
+   "mean_res": 4.4
+  },
+  {
+   "start": "2025-11-21",
+   "end": "2025-11-24",
+   "day_part": "axşam",
+   "label": "iş günü axşam artıq",
+   "n_days": 2,
+   "mean_res": 5.1
+  },
+  {
+   "start": "2025-12-03",
+   "end": "2025-12-03",
+   "day_part": "axşam",
+   "label": "iş günü axşam artıq",
+   "n_days": 1,
+   "mean_res": 6.0
+  },
+  {
+   "start": "2025-12-22",
+   "end": "2025-12-26",
+   "day_part": "axşam",
+   "label": "iş günü axşam artıq",
+   "n_days": 2,
+   "mean_res": 4.4
+  }
+ ],
+ "nonworkday_vs_workday_night_gap": {
+  "nwd_median": 45.2,
+  "wd_night_median": 38.7,
+  "excess_kwh_if_nwd_at_wd_night_level": 20775.0,
+  "n_nwd_days": 125
+ },
+ "daily_occ_workhours_mean_sd": [
+  1120.0,
+  16.8
+ ],
+ "report_windows": [
+  {
+   "start": "2025-06-23",
+   "end": "2025-07-16",
+   "n_workdays": 17,
+   "excess_kwh": 23822.0,
+   "mean_actual": 599.0,
+   "mean_base": 459.0,
+   "excess_pct": 30.5,
+   "occ": 1117.0,
+   "pct_hours_above": 100.0
+  },
+  {
+   "start": "2025-08-25",
+   "end": "2025-09-26",
+   "n_workdays": 25,
+   "excess_kwh": 16989.0,
+   "mean_actual": 405.0,
+   "mean_base": 337.0,
+   "excess_pct": 20.2,
+   "occ": 1123.0,
+   "pct_hours_above": 98.0
+  },
+  {
+   "start": "2025-04-07",
+   "end": "2025-04-28",
+   "n_workdays": 16,
+   "excess_kwh": 10400.0,
+   "mean_actual": 334.0,
+   "mean_base": 269.0,
+   "excess_pct": 24.1,
+   "occ": 1115.0,
+   "pct_hours_above": 94.0
+  },
+  {
+   "start": "2025-11-12",
+   "end": "2025-11-28",
+   "n_workdays": 13,
+   "excess_kwh": 7658.0,
+   "mean_actual": 343.0,
+   "mean_base": 285.0,
+   "excess_pct": 20.7,
+   "occ": 1119.0,
+   "pct_hours_above": 95.0
+  },
+  {
+   "start": "2025-01-21",
+   "end": "2025-01-31",
+   "n_workdays": 9,
+   "excess_kwh": 6166.0,
+   "mean_actual": 403.0,
+   "mean_base": 335.0,
+   "excess_pct": 20.5,
+   "occ": 1126.0,
+   "pct_hours_above": 94.0
+  },
+  {
+   "start": "2025-08-13",
+   "end": "2025-08-20",
+   "n_workdays": 6,
+   "excess_kwh": 3670.0,
+   "mean_actual": 498.0,
+   "mean_base": 437.0,
+   "excess_pct": 14.0,
+   "occ": 1115.0,
+   "pct_hours_above": 90.0
+  },
+  {
+   "start": "2025-04-29",
+   "end": "2025-05-06",
+   "n_workdays": 6,
+   "excess_kwh": 2125.0,
+   "mean_actual": 315.0,
+   "mean_base": 279.0,
+   "excess_pct": 12.7,
+   "occ": 1130.0,
+   "pct_hours_above": 87.0
+  },
+  {
+   "start": "2025-11-04",
+   "end": "2025-11-06",
+   "n_workdays": 3,
+   "excess_kwh": 1136.0,
+   "mean_actual": 307.0,
+   "mean_base": 269.0,
+   "excess_pct": 14.1,
+   "occ": 1122.0,
+   "pct_hours_above": 83.0
+  },
+  {
+   "start": "2025-01-15",
+   "end": "2025-01-16",
+   "n_workdays": 2,
+   "excess_kwh": 960.0,
+   "mean_actual": 385.0,
+   "mean_base": 337.0,
+   "excess_pct": 14.3,
+   "occ": 1129.0,
+   "pct_hours_above": 95.0
+  }
+ ],
+ "sum_workhour_candidates_kwh": 73543.0
+}
