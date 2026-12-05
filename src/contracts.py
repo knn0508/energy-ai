@@ -91,6 +91,16 @@ FINDING_FIELDS = [
 ]
 MAX_FINDINGS = 25
 
+# ── Finding confidence (value of the `confidence` field)
+CONF_HIGH = "yüksək"
+CONF_MEDIUM = "orta"
+CONF_LOW = "aşağı"
+# Structural: a constant offset with no event edges (e.g. present for most of the period). NOT a
+# finding for the official table and NOT in headline savings; exported to the "Detallar" sheet as a
+# recommendation with its own stated assumption.
+CONF_STRUCTURAL = "struktur"
+CONFIDENCE_LEVELS = [CONF_HIGH, CONF_MEDIUM, CONF_LOW, CONF_STRUCTURAL]
+
 # ── Export (official format, exact headers)
 EXPORT_COLUMNS = [
     "№", "Başlanğıc tarixi", "Son tarix", "Günün hissəsi",
