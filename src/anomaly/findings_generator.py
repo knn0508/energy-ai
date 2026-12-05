@@ -36,7 +36,7 @@ def _event_hours(h: pd.DataFrame, ev: Event) -> pd.DataFrame:
 
 
 def _evidence(ev: Event, hrs: pd.DataFrame, dp: str, occ_ref: float | None,
-              sim: pd.Series | None) -> tuple[str, int, int, int | None, float]:
+              sim: pd.Series | None) -> tuple[str, int, int, int | None]:
     n_hours = len(hrs)
     n_days = int(hrs["date"].nunique())
     act, base = hrs[C.ENERGY].mean(), hrs["_ref"].mean()
@@ -45,7 +45,7 @@ def _evidence(ev: Event, hrs: pd.DataFrame, dp: str, occ_ref: float | None,
     parts.append(f"{n_days} {_UNIT.get(dp, 'gün')}, {n_hours} saat; {ev.n_hi} seqment > 3σ (maks z={ev.z_max:.0f})")
     peak_hour = None
     by_hour = hrs.groupby(hrs[C.TIMESTAMP].dt.hour)["_r"].mean()
-    if len(by_hour) > 1:
+    if len(by_hour) > 1 and dp != C.DP_NONWORKDAY:
         peak_hour = int(by_hour.idxmax())
         parts.append(f"ən böyük artım saat {peak_hour:02d}:00 (+{by_hour.max():.0f})")
     if C.OCCUPANCY in hrs and hrs[C.OCCUPANCY].notna().any():
@@ -58,8 +58,7 @@ def _evidence(ev: Event, hrs: pd.DataFrame, dp: str, occ_ref: float | None,
         s = sim.reindex(pd.to_datetime(days)).dropna()
         if len(s):
             parts.append(f"oxşar temperaturlu günlərlə yoxlama: {s.sum():+.0f} kVt·saat")
-    temp = float(hrs[C.TEMP].mean()) if C.TEMP in hrs else float("nan")
-    return "; ".join(parts), n_hours, n_days, peak_hour, temp
+    return "; ".join(parts), n_hours, n_days, peak_hour
 
 
 def build_events(pred_df: pd.DataFrame, cfg: dict) -> tuple[pd.DataFrame, pd.DataFrame, list[Event]]:
@@ -101,7 +100,9 @@ def generate_findings(pred_df: pd.DataFrame, max_rows: int = C.MAX_FINDINGS, con
         if kwh <= 0:
             continue
         dp_hint = ev.day_part if len(set(ev.parts)) <= 1 else C.DP_ALLDAY
-        evidence, n_hours, n_days, peak, temp = _evidence(ev, hrs, dp_hint, occ_ref.get(dp_hint), sim)
+        evidence, n_hours, n_days, peak = _evidence(ev, hrs, dp_hint, occ_ref.get(dp_hint), sim)
+        # daily-mean outdoor temperature of the event's dates (all 24 h) decides the HVAC regime
+        temp = float(h.loc[h["date"].isin(hrs["date"].unique()), C.TEMP].mean()) if C.TEMP in h else float("nan")
         cat = categorize(ev, temp, peak, cfg)
         rows.append({
             "start_time": hrs[C.TIMESTAMP].min(),
