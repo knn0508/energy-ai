@@ -28,3 +28,4 @@ Live per-agent status: `status.sh` (or the `monitor` tmux window). This file hol
 | 2026-12-06 00:55 | agent/ml (48ccafd) robust q50/q85 baseline | orchestrator | 72 passed in 66.61s (0:01:06); LOMO clean CV(RMSE) 13.8% NMBE -1.1%; 2025 blocks 0.90–1.15× EDA (signed) |
 | 2026-12-06 01:10 | agent/ml (7a8e468) speed, q_upper 0.88, short-file guard | orchestrator | 75 passed, 1 skipped in 20.52s; 2025 blocks 0.96–1.20× EDA (Aug–Sep 1.20 — watch) |
 | 2026-12-06 01:30 | agent/ml thermal-lag experiment (not adopted) | orchestrator | 75 passed, 1 skipped in 20.46s |
+| 2026-12-06 01:45 | agent/pipeline (11afbf8) run()+CLI+exporter | orchestrator | 89 passed, 1 skipped in 43.30s; real file E2E 6.3 s; 45-d CSV 2027 OK |
