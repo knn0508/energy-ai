@@ -136,6 +136,25 @@ def test_single_datetime_column_dayfirst(tmp_path):
     assert d[IS_WORKDAY].iloc[0] == (ts[0].day_of_week < 5)
 
 
+def test_date_column_with_time_no_hour_csv(tmp_path):
+    ts = pd.date_range("2026-01-01", periods=72, freq="h")
+    t = pd.DataFrame({"Tarix": ts.strftime("%Y-%m-%d %H:%M"), "Elektrik (kVt·saat)": np.arange(72.0),
+                      "Temperatur": 1.0})
+    d = load_dataset(_write_csv(t, tmp_path / "dt.csv", sep=","))
+    assert len(d) == 72 and d[TIMESTAMP].is_unique
+    assert (d[TIMESTAMP].to_numpy() == ts.to_numpy()).all()
+
+
+def test_date_column_excel_datetime_no_hour(tmp_path):
+    ts = pd.date_range("2026-01-01", periods=72, freq="h")
+    t = pd.DataFrame({"Tarix": ts, "Elektrik (kVt·saat)": np.arange(72.0), "Temperatur": 1.0})
+    p = tmp_path / "dt.xlsx"
+    t.to_excel(p, index=False, startrow=4)
+    d = load_dataset(p)
+    assert len(d) == 72 and (d[TIMESTAMP].to_numpy() == ts.to_numpy()).all()
+    np.testing.assert_allclose(d[ENERGY], np.arange(72.0))
+
+
 def test_hour_as_int_1_to_24(tmp_path):
     t = pd.DataFrame({"Date": ["2024-01-02"] * 24, "Hour": range(1, 25), "Energy": 1.0, "Temp": 0.0})
     d = load_dataset(_write_csv(t, tmp_path / "h.csv", sep=","))

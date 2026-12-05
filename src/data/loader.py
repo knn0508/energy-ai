@@ -203,9 +203,10 @@ def load_dataset(path) -> pd.DataFrame:
     if "datetime" in mapping:
         ts = _parse_dates(col("datetime"))
     else:
-        ts = _parse_dates(col("date")).dt.normalize()
-        if "hour" in mapping:
-            ts = ts + pd.to_timedelta(_parse_hours(col("hour")), unit="h")
+        ts = _parse_dates(col("date"))
+        if "hour" in mapping:  # date carries the day, hour column the time
+            ts = ts.dt.normalize() + pd.to_timedelta(_parse_hours(col("hour")), unit="h")
+        # else: the date column itself holds date+time (or the data is daily)
     ts = pd.to_datetime(ts).astype("datetime64[ns]").dt.floor("h")
 
     out = pd.DataFrame({
