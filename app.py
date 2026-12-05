@@ -106,7 +106,7 @@ else:
 
 # ── warnings (prominent) ─────────────────────────────────────────────────────────────────────
 
-all_warn = merged_warnings(result.warnings, result.validation.warnings)
+all_warn = merged_warnings(result.warnings, [])  # result.warnings already carries data: notes (§7)
 if all_warn:
     for w in all_warn[:4]:
         st.warning(w, icon="⚠️")
@@ -143,7 +143,9 @@ with st.expander("Hesablama fərziyyələri"):
 table_key = f"ftable_{digest[:12]}"
 sel_rows = []
 if table_key in st.session_state:
-    sel_rows = st.session_state[table_key].selection.rows
+    _sel = st.session_state[table_key]
+    _sel = _sel.get("selection", {}) if isinstance(_sel, dict) else getattr(_sel, "selection", {})
+    sel_rows = list((_sel.get("rows") if isinstance(_sel, dict) else getattr(_sel, "rows", None)) or [])
 selected = ranked.iloc[sel_rows[0]] if sel_rows and sel_rows[0] < len(ranked) else None
 
 # ── 3. Actual vs baseline ────────────────────────────────────────────────────────────────────

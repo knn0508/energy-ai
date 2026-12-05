@@ -149,3 +149,14 @@ def test_app_smoke_empty_state(monkeypatch):
     at = AppTest.from_file(str(APP), default_timeout=60).run()
     assert not at.exception, at.exception
     assert len(at.info) >= 1  # "upload a file" prompt
+
+
+def test_app_drilldown_on_selected_finding(monkeypatch):
+    from streamlit.testing.v1 import AppTest
+    monkeypatch.setenv("ENERGY_DEMO_FIXTURE", "1")
+    at = AppTest.from_file(str(APP), default_timeout=60)
+    at.session_state["ftable_fixture"] = {"selection": {"rows": [0], "columns": []}}
+    at.run()
+    assert not at.exception, at.exception
+    assert any("Tapıntı №1" in h.value for h in at.subheader)
+    assert any("Sübut:" in m.value for m in at.markdown)
