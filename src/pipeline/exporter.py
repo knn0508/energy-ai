@@ -1,6 +1,8 @@
 """Findings export in the official format (DATA_CONTRACTS §6). Owner: pipeline.
 
 Sheet 1 `Tapıntılar` has exactly `EXPORT_COLUMNS`; sheet `Detallar` carries the extra fields;
+rows with confidence == CONF_STRUCTURAL ('struktur', DATA_CONTRACTS §5) are never in the official
+sheet/CSV — they are appended to `Detallar` marked as a recommendation (`Növ` column);
 sheet `Hourly` (optional) the hourly predictions. CSV is UTF-8 with BOM so Excel shows ə/ş/ı/ğ.
 """
 from __future__ import annotations
@@ -26,15 +28,25 @@ DETAIL_COLUMNS = {
 }
 
 
+KIND_COLUMN = "Növ"
+KIND_FINDING = "tapıntı"
+KIND_STRUCTURAL = "tövsiyə (struktur — rəsmi cədvəldə deyil)"
+
+
+def is_structural(findings: pd.DataFrame) -> pd.Series:
+    """Boolean mask of rows whose confidence is CONF_STRUCTURAL (case/space-insensitive)."""
+    if findings is None or "confidence" not in findings:
+        return pd.Series(False, index=getattr(findings, "index", None), dtype=bool)
+    conf = findings["confidence"].astype("string").str.strip().str.lower()
+    return conf.eq(C.CONF_STRUCTURAL).fillna(False).astype(bool)
+
+
 def _fmt_dt(s: pd.Series) -> pd.Series:
     return pd.to_datetime(s).dt.strftime(C.EXPORT_DATETIME_FMT)
 
 
-def to_official_table(findings: pd.DataFrame, max_rows: int = C.MAX_FINDINGS) -> pd.DataFrame:
-    """Internal findings (FINDING_FIELDS) → official table, ranked by kWh, ≤ max_rows, exact headers."""
-    max_rows = min(int(max_rows), C.MAX_FINDINGS)
-    if findings is None or findings.empty:
-        return pd.DataFrame(columns=C.EXPORT_COLUMNS)
+def _ranked(findings: pd.DataFrame, max_rows: int | None) -> pd.DataFrame:
+    """Validated, evidence-only rows sorted by kWh (desc), optionally capped."""
     missing = [k for k in C.EXPORT_MAP if k not in findings.columns]
     if missing:
         raise ValueError(f"findings are missing required fields: {missing}")
@@ -45,7 +57,13 @@ def to_official_table(findings: pd.DataFrame, max_rows: int = C.MAX_FINDINGS) ->
     f["excess_kwh"] = pd.to_numeric(f["excess_kwh"], errors="coerce")
     # The official format ignores rows without evidence — never export them.
     f = f[f["evidence"].fillna("").astype(str).str.strip() != ""]
-    f = f.sort_values("excess_kwh", ascending=False, kind="stable").head(max_rows).reset_index(drop=True)
+    f = f.sort_values("excess_kwh", ascending=False, kind="stable")
+    if max_rows is not None:
+        f = f.head(max_rows)
+    return f.reset_index(drop=True)
+
+
+def _official_columns(f: pd.DataFrame) -> pd.DataFrame:
     out = pd.DataFrame({
         "№": np.arange(1, len(f) + 1),
         C.EXPORT_MAP["start_time"]: _fmt_dt(f["start_time"]),
@@ -58,17 +76,38 @@ def to_official_table(findings: pd.DataFrame, max_rows: int = C.MAX_FINDINGS) ->
     return out[C.EXPORT_COLUMNS]
 
 
+def to_official_table(findings: pd.DataFrame, max_rows: int = C.MAX_FINDINGS) -> pd.DataFrame:
+    """Internal findings (FINDING_FIELDS) → official table, ranked by kWh, ≤ max_rows, exact headers.
+    Structural rows are excluded."""
+    max_rows = min(int(max_rows), C.MAX_FINDINGS)
+    if findings is None or findings.empty:
+        return pd.DataFrame(columns=C.EXPORT_COLUMNS)
+    return _official_columns(_ranked(findings[~is_structural(findings)], max_rows))
+
+
 def to_detail_table(findings: pd.DataFrame, max_rows: int = C.MAX_FINDINGS) -> pd.DataFrame:
-    """Official columns + the extra fields present in `findings`, same row order as the official table."""
-    official = to_official_table(findings, max_rows)
-    if official.empty:
-        return official
-    f = findings.copy()
-    f["excess_kwh"] = pd.to_numeric(f["excess_kwh"], errors="coerce")
-    f = f[f["evidence"].fillna("").astype(str).str.strip() != ""]
-    f = f.sort_values("excess_kwh", ascending=False, kind="stable").head(len(official)).reset_index(drop=True)
-    extra = pd.DataFrame({label: f[k] for k, label in DETAIL_COLUMNS.items() if k in f.columns})
-    return pd.concat([official, extra], axis=1)
+    """Official rows (same order) + structural rows after them, with the extra fields and a `Növ`
+    column telling findings from structural recommendations. Structural rows have no `№`."""
+    max_rows = min(int(max_rows), C.MAX_FINDINGS)
+    if findings is None or findings.empty:
+        return pd.DataFrame(columns=[*C.EXPORT_COLUMNS, KIND_COLUMN])
+    parts = []
+    struct = is_structural(findings)
+    for frame, cap, kind in ((findings[~struct], max_rows, KIND_FINDING), (findings[struct], None, KIND_STRUCTURAL)):
+        if frame.empty:
+            continue
+        f = _ranked(frame, cap)
+        if f.empty:
+            continue
+        t = _official_columns(f)
+        if kind == KIND_STRUCTURAL:
+            t["№"] = pd.NA
+        t.insert(1, KIND_COLUMN, kind)
+        extra = pd.DataFrame({label: f[k] for k, label in DETAIL_COLUMNS.items() if k in f.columns})
+        parts.append(pd.concat([t, extra], axis=1))
+    if not parts:
+        return pd.DataFrame(columns=[*C.EXPORT_COLUMNS, KIND_COLUMN])
+    return pd.concat(parts, ignore_index=True)
 
 
 def _autosize(ws) -> None:

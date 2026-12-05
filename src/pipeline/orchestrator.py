@@ -20,7 +20,7 @@ from src.data.preprocessing import preprocess
 from src.data.validator import ValidationReport, validate
 from src.features.feature_pipeline import build_features
 from src.pipeline.config import PipelineConfig, as_pipeline_config
-from src.pipeline.exporter import export_findings
+from src.pipeline.exporter import export_findings, is_structural
 from src.pipeline.reporting import build_summary
 
 log = logging.getLogger(__name__)
@@ -108,9 +108,12 @@ def _findings(pred: pd.DataFrame, cfg: PipelineConfig, warnings: list[str]) -> p
     for k in C.FINDING_FIELDS:
         if k not in f.columns:
             f[k] = pd.NA
-    if len(f) > cfg.max_rows:
-        f = f.assign(_k=pd.to_numeric(f["excess_kwh"], errors="coerce")) \
-            .sort_values("_k", ascending=False).head(cfg.max_rows).drop(columns="_k").reset_index(drop=True)
+    # max_rows caps the official findings; 'struktur' rows (not in the official table) are kept apart
+    struct = is_structural(f)
+    if (~struct).sum() > cfg.max_rows:
+        top = f[~struct].assign(_k=pd.to_numeric(f.loc[~struct, "excess_kwh"], errors="coerce")) \
+            .sort_values("_k", ascending=False).head(cfg.max_rows).drop(columns="_k")
+        f = pd.concat([top, f[struct]]).reset_index(drop=True)
     # AZN per finding: fill from tariff when the anomaly stage left it empty
     if cfg.tariff_azn_per_kwh:
         kwh = pd.to_numeric(f["excess_kwh"], errors="coerce")
