@@ -123,4 +123,7 @@ def generate_findings(pred_df: pd.DataFrame, max_rows: int = C.MAX_FINDINGS, con
         return empty
     out = pd.DataFrame(rows, columns=C.FINDING_FIELDS)
     out = out.sort_values(["excess_kwh", "start_time"], ascending=[False, True], kind="stable")
-    return out.head(max_rows).reset_index(drop=True)
+    # max_rows caps the official (non-struktur) rows; structural rows ride along (DATA_CONTRACTS §5)
+    struct = out["confidence"] == C.CONF_STRUCTURAL
+    keep = struct | (struct.eq(False).cumsum() <= max_rows)
+    return out[keep].reset_index(drop=True)

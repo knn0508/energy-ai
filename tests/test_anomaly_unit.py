@@ -102,9 +102,9 @@ def test_at_most_25_rows_and_ranked():
         d0 = pd.Timestamp(START) + pd.Timedelta(weeks=k + 1)
         inject(df, str(d0.date()), str((d0 + pd.Timedelta(days=2)).date()), range(8, 18), 50 + k)
     f = generate_findings(df)
-    assert 0 < len(f) <= 25
+    assert 0 < (f.confidence != C.CONF_STRUCTURAL).sum() <= 25
     assert f["excess_kwh"].is_monotonic_decreasing
-    assert len(generate_findings(df, max_rows=5)) == 5
+    assert (generate_findings(df, max_rows=5).confidence != C.CONF_STRUCTURAL).sum() == 5
 
 
 def test_deterministic():
