@@ -77,7 +77,16 @@ def make_fixture_result(days: int = 28, seed: int = 0) -> PipelineResult:
         _finding(hourly, sat, C.DP_NONWORKDAY, "qeyri-iş günü",
                  "Şənbə günü sistemlər işləyib (FIXTURE)", "BMS həftəsonu rejimini aktivləşdirin"),
     ], columns=C.FINDING_FIELDS)
-    summary = build_summary(hourly, findings, FIXTURE_TARIFF)
+    structural = {**_finding(hourly, ~hourly[C.IS_WORKDAY], C.DP_NONWORKDAY, "struktur",
+                             "Qeyri-iş günlərində sabit artıq yük (FIXTURE)", "Həftəsonu yük profilini audit edin"),
+                  "confidence": C.CONF_STRUCTURAL}
+    structural["excess_kwh"] = 500.0
+    structural["estimated_savings_azn"] = round(500.0 * FIXTURE_TARIFF, 1)
+    official = findings
+    findings = pd.concat([findings, pd.DataFrame([structural], columns=C.FINDING_FIELDS)], ignore_index=True)
+    summary = build_summary(hourly, official, FIXTURE_TARIFF)
+    summary["n_findings"] = len(official)
+    summary["structural_kwh"] = structural["excess_kwh"]
     summary["model_source"] = "FIXTURE"
     return PipelineResult(
         hourly=hourly, findings=findings, summary=summary,
