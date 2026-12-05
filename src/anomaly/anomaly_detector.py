@@ -48,21 +48,26 @@ def prepare_hourly(pred_df: pd.DataFrame) -> pd.DataFrame:
     h = h.sort_values(C.TIMESTAMP).reset_index(drop=True)
     h["dp"] = day_parts(h).values
     step = h[C.TIMESTAMP].diff() != pd.Timedelta(hours=1)
-    h["seg"] = ((h["dp"] != h["dp"].shift()) | step).cumsum() - 1
     h["date"] = h[C.TIMESTAMP].dt.normalize()
+    # a long holiday block is one day part but several days: one segment per calendar day there,
+    # so a 3-day problem inside a 7-day holiday gets a 3-day window
+    new_nw_day = (h["dp"] == C.DP_NONWORKDAY) & (h["date"] != h["date"].shift())
+    h["seg"] = ((h["dp"] != h["dp"].shift()) | step | new_nw_day).cumsum() - 1
     ok = valid_mask(h, C.BASELINE)
     h["resid"] = (h[C.ENERGY] - h[C.BASELINE]).where(ok)
     return h
 
 
-def offhours_rule_baseline(h: pd.DataFrame, window_days: int = 7, min_ref_hours: int = 12) -> pd.Series:
+def offhours_rule_baseline(h: pd.DataFrame, window_days: int = 7, min_ref_hours: int = 12,
+                           exclude_segs: set | None = None) -> pd.Series:
     """Rule reference for non-working-day hours: median of measured workday-night hours ±window days.
 
     NaN for other hours or when the window holds fewer than `min_ref_hours` reference hours.
     """
     out = pd.Series(np.nan, index=h.index)
     ok = valid_mask(h.assign(_b=0.0), "_b")
-    ref = h.loc[ok & (h["dp"] == C.DP_NIGHT), [C.TIMESTAMP, C.ENERGY]]
+    clean = ~h["seg"].isin(exclude_segs) if exclude_segs else True
+    ref = h.loc[ok & clean & (h["dp"] == C.DP_NIGHT), [C.TIMESTAMP, C.ENERGY]]
     nw = h["dp"] == C.DP_NONWORKDAY
     if ref.empty or not nw.any():
         return out
@@ -144,13 +149,18 @@ def score_segments(seg: pd.DataFrame, cfg: dict) -> pd.DataFrame:
 def detect_segments(pred_df: pd.DataFrame, cfg: dict) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Return (hourly frame with residual columns, scored segment table for all sources)."""
     h = prepare_hourly(pred_df)
-    tables = [segment_table(h, C.BASELINE, "model")]
-    if cfg.get("offhours_rule", True):
-        h["rule_base"] = offhours_rule_baseline(h, cfg["offhours_ref_window_days"], cfg["offhours_min_ref_hours"])
-        if h["rule_base"].notna().any():
-            tables.append(segment_table(h, "rule_base", "rule", [C.DP_NONWORKDAY]))
-    seg = pd.concat([t for t in tables if not t.empty], ignore_index=True) if any(
-        not t.empty for t in tables) else pd.DataFrame(columns=SEGMENT_COLS)
+    seg = segment_table(h, C.BASELINE, "model")
     if seg.empty:
         return h, seg.assign(sigma=[], z=[], rel=[], hi=[], lo=[], pos=[])
-    return h, score_segments(seg, cfg)
+    seg = score_segments(seg, cfg)
+    if cfg.get("offhours_rule", True):
+        # reference = workday nights the model did NOT flag (an injected/real night problem must not
+        # raise the reference of the neighbouring days off)
+        flagged = set(seg.loc[seg["lo"], "seg"].astype(int))
+        h["rule_base"] = offhours_rule_baseline(h, cfg["offhours_ref_window_days"],
+                                                cfg["offhours_min_ref_hours"], flagged)
+        if h["rule_base"].notna().any():
+            rule = segment_table(h, "rule_base", "rule", [C.DP_NONWORKDAY])
+            if not rule.empty:
+                seg = pd.concat([seg, score_segments(rule, cfg)], ignore_index=True)
+    return h, seg

@@ -125,7 +125,9 @@ def main(path: Path = DEFAULT_INPUT) -> None:
     L += ["", "## Notes / limits",
           "- The non-working-day row (rule) has a different reference (workday nights). In Dec–Feb the two are "
           "equal, in Mar–Nov non-working days run +5…12 kWh/h higher with the same 2–6 people present. "
-          "Its window is long by nature; it is kept as a low-confidence row.",
+          "A rule run covering ≥ 50 % of the period (`structural_min_share`) has no event edges → ONE row with "
+          "confidence `struktur`; it never wins dedupe against model events, and hours already reported by "
+          "model events are excluded from its kWh (no double counting).",
           "- Work-hour blocks show the expected temperature signature (cooling in summer, heating in winter, "
           "AHU/simultaneous heat-cool at 13–18 °C), which drives the cause wording; the meter cannot prove the cause.",
           "- Thresholds live in `src/anomaly/domain_rules.py::DEFAULT_CONFIG` and can be overridden through the "
