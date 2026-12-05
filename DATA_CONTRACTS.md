@@ -59,6 +59,12 @@ estimated_savings_azn, recommendation, confidence`
   but the window must stay tight (≤2× the true waste duration).
 - `evidence` = short, numeric (e.g. "Gecə orta 112 kWh/saat vs baza 48; 31 gecə; doluluq ≤6").
 - ≤ 25 rows, ranked by `excess_kwh`; independent problems in the same period → separate rows.
+- `confidence` ∈ `CONFIDENCE_LEVELS` (`yüksək, orta, aşağı, struktur`). **`struktur`** = constant offset without
+  event edges (decided 6 Dec on the 2025 non-workday gap: same +6–9 kWh/h all year, no start/end). Such rows are
+  excluded from the official sheet and from `waste_kwh`/`savings_*`; the exporter writes them to `Detallar`
+  (marked as recommendation) and the summary reports them separately as `structural_kwh`.
+- Splitting one run into calendar pieces costs rows and the jury merges pieces anyway — only split when it
+  can plausibly make a piece match a shorter true episode, and never for `struktur` rows.
 
 ## 6. Export (official format — `EXPORT_COLUMNS`)
 `№ | Başlanğıc tarixi | Son tarix | Günün hissəsi | Artıq istehlak, kVt·saat | Ehtimal olunan səbəb | Sübut (qısa)`

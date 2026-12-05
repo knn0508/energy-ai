@@ -19,7 +19,7 @@ from src.dashboard import charts
 from src.dashboard.demo_fixture import FIXTURE_ENV, make_fixture_result
 from src.dashboard.transforms import (UPLOAD_SUFFIXES, export_bytes, file_digest, finding_window,
                                       fmt_num, merged_warnings, official_table,
-                                      ranked_findings)
+                                      ranked_findings, waste_by)
 from src.pipeline.config import TARIFF_SOURCE
 from src.pipeline.orchestrator import PipelineError, run
 from src.pipeline.reporting import assumptions_text
@@ -135,9 +135,30 @@ k[3].metric("İllik qənaət" + caution, f"{fmt_num(s['savings_kwh_year'])} kVt�
 k[4].metric("İllik qənaət, AZN" + caution, fmt_num(s.get("savings_azn_year")), help=caution_help)
 if uncertain:
     st.caption("⚠️ İllik qənaət ölçülmüş dövrdən ekstrapolyasiya edilib və qeyri-müəyyəndir — fərziyyələrə baxın.")
-with st.expander("Hesablama fərziyyələri"):
+
+# ── 2b. Savings panel (slide 5) — every number from summary / findings, none computed here ──
+
+st.subheader("Qənaət")
+q1, q2 = st.columns([2, 3])
+with q1:
+    st.metric("İllik qənaət potensialı" + caution, f"{fmt_num(s['savings_kwh_year'])} kVt·saat/il",
+              help=caution_help)
+    st.metric("İllik qənaət, AZN" + caution,
+              "—" if s.get("savings_azn_year") is None else f"{fmt_num(s['savings_azn_year'])} AZN/il",
+              help=caution_help)
+    st.caption(f"Ölçülmüş dövrdə tapılan israf: {fmt_num(s['waste_kwh'])} kVt·saat "
+               f"({fmt_num(s['waste_pct'], 1)} % ümumi istehlakdan)")
+with q2:
+    st.markdown("**Hesablama fərziyyələri**")
     for line in assumptions_text(s, TARIFF_SOURCE):
-        st.write(f"- {line}")
+        if line.startswith("DİQQƏT"):
+            st.warning(line, icon="⚠️")
+        else:
+            st.markdown(f"- {line}")
+if not waste_by(ranked, "category", "estimated_savings_azn").empty:
+    st.plotly_chart(charts.waste_bar(ranked, "category", "Tapıntıların dəyəri kateqoriya üzrə "
+                                     "(ölçülmüş dövr, AZN)", value="estimated_savings_azn", unit="AZN",
+                                     color=charts.COL_BASE), width="stretch")
 
 # selection from the findings table (section 6) drives the zoom of section 3 and the drill-down
 table_key = f"ftable_{digest[:12]}"
