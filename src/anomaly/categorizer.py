@@ -1,0 +1,29 @@
+"""Category, day part, cause wording and confidence for an event (owner: anomaly)."""
+from __future__ import annotations
+
+from src import contracts as C
+from src.anomaly.domain_rules import describe, temp_regime
+from src.anomaly.event_aggregator import Event
+
+
+def day_part_of(ev: Event) -> str:
+    """Official label: one day part, `bütün gün` for merged multi-part events."""
+    dp = ev.day_part if len(set(ev.parts)) <= 1 else C.DP_ALLDAY
+    assert dp in C.DAY_PARTS, dp
+    return dp
+
+
+def confidence(ev: Event) -> str:
+    if ev.source == "model" and ev.n_hi >= 3 and ev.z_max >= 5:
+        return "yüksək"
+    if ev.source == "rule" or ev.n_hi < 2:
+        return "aşağı"
+    return "orta"
+
+
+def categorize(ev: Event, temp_mean: float, peak_hour: int | None, cfg: dict) -> dict:
+    dp = day_part_of(ev)
+    regime = temp_regime(temp_mean, cfg)
+    category, cause, rec = describe(dp, regime, peak_hour)
+    return {"day_part": dp, "category": category, "probable_cause": cause,
+            "recommendation": rec, "confidence": confidence(ev), "regime": regime}

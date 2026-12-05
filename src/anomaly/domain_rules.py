@@ -1,0 +1,118 @@
+"""Thresholds and physical/domain rules for waste detection (owner: anomaly).
+
+Everything tunable lives in DEFAULT_CONFIG. Nothing here is specific to the 2025 file:
+noise scales, references and minimum sizes are derived from the data at run time.
+"""
+from __future__ import annotations
+
+from copy import deepcopy
+
+from src import contracts as C
+
+DEFAULT_CONFIG: dict = {
+    # ── segment flags (z = mean residual of a day-part segment / day-to-day noise of that day part)
+    "z_hi": 3.0,             # a segment is "strongly elevated" above this
+    "z_lo": 1.5,             # a run may continue through segments above this
+    "min_rel_hi": 0.05,      # strong segments must also exceed baseline by ≥ 5 %
+    "min_abs_hi_kwh_h": 1.0, # … and by ≥ 1 kWh/h (meter resolution guard)
+    "max_bridge": 1,         # weak-but-positive segments allowed between elevated ones inside a run
+    # ── run acceptance
+    "min_hi_segments": 2,    # recurring pattern needs ≥ 2 strongly elevated segments …
+    "z_single": 5.0,         # … or one segment this extreme (isolated episode)
+    "min_run_rel": 0.05,     # run mean excess / run mean baseline
+    "min_kwh_frac": 0.0005,  # run kWh ≥ this share of total metered energy …
+    "min_kwh_abs": 50.0,     # … and ≥ this many kWh
+    "max_gap_days": {"default": 10.0, C.DP_NONWORKDAY: 16.0},  # calendar gap that breaks a run
+    # ── all-day merge: runs of ≥ N different day parts overlapping in time → one "bütün gün" row
+    "allday_min_parts": 3,
+    "allday_min_overlap": 0.5,
+    # ── rule detector: non-working days vs unoccupied workday nights nearby
+    "offhours_rule": True,
+    "offhours_ref_window_days": 7,
+    "offhours_min_ref_hours": 12,
+    "offhours_min_rel": 0.08,
+    # ── temperature regimes for cause wording (daily-mean outdoor °C)
+    "heating_below_c": 12.0,
+    "cooling_above_c": 22.0,
+}
+
+
+def make_config(config: dict | None = None, thresholds: dict | None = None) -> dict:
+    """DEFAULT_CONFIG updated with `config` then `thresholds` (unknown keys are rejected)."""
+    cfg = deepcopy(DEFAULT_CONFIG)
+    for upd in (config or {}), (thresholds or {}):
+        for k, v in upd.items():
+            if k not in cfg:
+                raise KeyError(f"unknown anomaly config key: {k!r}")
+            if isinstance(cfg[k], dict) and isinstance(v, dict):
+                cfg[k].update(v)
+            else:
+                cfg[k] = v
+    return cfg
+
+
+# ── Equipment groups (official names from the task) ───────────────────────────────────────────
+EQ_CHILLER = "Mərkəzi çiller və VRF soyutma"
+EQ_AHU = "AHU ventilyasiyası və VAV"
+EQ_HEATING = "Mərkəzi isitmə: qazanxana və nasoslar"
+EQ_HEATERS = "Fərdi elektrik qızdırıcıları və rozetkalar"
+EQ_LIGHT_IT = "İşıqlandırma, liftlər və İT avadanlıqları"
+EQ_SERVER = "Server otağının dəqiq kondisionerləri"
+
+
+def temp_regime(temp_mean: float, cfg: dict) -> str:
+    if temp_mean != temp_mean:  # NaN
+        return "unknown"
+    if temp_mean < cfg["heating_below_c"]:
+        return "heating"
+    if temp_mean > cfg["cooling_above_c"]:
+        return "cooling"
+    return "shoulder"
+
+
+# (category, probable_cause, recommendation) per (day part, regime). Azerbaijani, engineering wording.
+_WORK = {
+    "cooling": ("İş saatlarında soyutma israfı",
+                f"{EQ_CHILLER}: soyutma yükü eyni temperaturlu günlərdən yüksəkdir — kondensatorun çirklənməsi, "
+                "setpoint sürüşməsi və ya çillerlərin artıq sayda işləməsi ehtimalı",
+                "Çiller/VRF setpoint və ardıcıllıq qrafikini yoxlayın, kondensatoru təmizləyin, "
+                "kVt/ton göstəricisini həftəlik izləyin"),
+    "heating": ("İş saatlarında isitmə israfı",
+                f"{EQ_HEATERS} / {EQ_HEATING}: səhər işə gəlişdə fərdi qızdırıcılar və isitmə nasosları "
+                "normadan artıq işləyir",
+                "Mərkəzi isitmənin səhər əvvəlcədən qızdırma qrafikini düzəldin, fərdi qızdırıcılara "
+                "taymerli rozetka qoyun"),
+    "shoulder": ("Keçid mövsümündə HVAC israfı",
+                 f"{EQ_AHU}: isitmə/soyutma lazım olmayan temperaturda AHU tam hava sərfi ilə və ya "
+                 "eyni vaxtda isitmə və soyutma rejimində işləyir",
+                 "AHU/VAV rejimini (economizer, minimal hava sərfi) və isitmə-soyutma kilidini yoxlayın"),
+}
+_OFF = {
+    C.DP_NIGHT: ("Gecə israfı",
+                 f"{EQ_AHU} / {EQ_LIGHT_IT}: gecə rejiminə (setback) keçilmir, ventilyasiya və ya işıqlandırma "
+                 "boş binada işləyir",
+                 "BMS gecə qrafikini bərpa edin; boş binada AHU və işıqları avtomatik söndürün"),
+    C.DP_EARLY: ("Səhər tezdən erkən işə salınma",
+                 f"{EQ_AHU} / {EQ_HEATING}: HVAC iş saatından xeyli əvvəl tam gücə keçir",
+                 "Optimal start alqoritmi tətbiq edin — işəsalma vaxtını xarici temperatura görə hesablayın"),
+    C.DP_EVENING: ("Axşam yükü azalmır",
+                   f"{EQ_LIGHT_IT} / {EQ_AHU}: iş günü bitdikdən sonra yük baza səviyyəsinə enmir",
+                   "18:00-dan sonra mərhələli söndürmə qrafiki və işıqlar üçün hərəkət sensorları tətbiq edin"),
+    C.DP_NONWORKDAY: ("Qeyri-iş günü israfı",
+                      f"{EQ_AHU} / {EQ_CHILLER}: qeyri-iş günlərində HVAC və ya işıqlandırma iş günü gecəsi "
+                      "səviyyəsinə endirilmir (bina boşdur)",
+                      "Həftəsonu/bayram üçün ayrıca BMS təqvimi qurun, növbətçi zonaları ayrıca idarə edin"),
+    C.DP_ALLDAY: ("Gün boyu artıq yük",
+                  f"{EQ_AHU} / {EQ_CHILLER}: avadanlıq 24 saat iş rejimində qalıb (qrafik söndürülməyib)",
+                  "BMS iş qrafikini yoxlayın, əl ilə 'override' rejimlərini ləğv edin"),
+}
+
+
+def describe(day_part: str, regime: str, peak_hour: int | None) -> tuple[str, str, str]:
+    """(category, probable_cause, recommendation) for an event."""
+    if day_part == C.DP_WORK:
+        cat, cause, rec = _WORK.get(regime, _WORK["shoulder"])
+        if regime != "heating" and peak_hour is not None and peak_hour <= 9:
+            cause += f"; artım ən çox saat {peak_hour:02d}:00-da — səhər işəsalma piki"
+        return cat, cause, rec
+    return _OFF.get(day_part, _OFF[C.DP_ALLDAY])
