@@ -69,6 +69,10 @@ Extra columns (category, AZN, recommendation) go to a second sheet `Detallar`.
 `PipelineResult(hourly: DataFrame (predictions), findings: DataFrame, summary: dict, validation: ValidationReport, timings: dict)`
 `summary` keys: `total_kwh, waste_kwh, waste_pct, n_findings, savings_kwh_year, savings_azn_year, period_start, period_end`.
 The dashboard uses only this.
+Implemented (b905830): `PipelineResult` also has `outputs, model_source, warnings`. `warnings` = ALL user-facing
+warnings (`'data: '`-prefixed validation/loader notes first, then pipeline ones) — show this list only, never
+concatenate `validation.warnings` again. Extra summary keys: `measured_hours, annualisation_factor,
+annualisation_uncertain, tariff_azn_per_kwh, model_source, n_warnings`.
 
 ## Change process
 Need a change? `msg.sh orchestrator "CONTRACT CHANGE REQUEST: ..."`. Orchestrator edits, merges to main,
