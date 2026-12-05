@@ -6,6 +6,7 @@ import pandas as pd
 from src import contracts as C
 from src.features.calendar_features import add_calendar_features
 from src.features.occupancy_features import add_occupancy_features
+from src.features.reference import REF_KEY_COLS, add_reference_keys
 from src.features.thermal_features import add_thermal_features
 
 # Model features, in a fixed order. Never contains the target or anything derived from it.
@@ -16,7 +17,9 @@ FEATURE_COLS: list[str] = [
     "temp_day_mean_sofar", "temp_day_max_sofar",
     C.OCCUPANCY, "occ_ratio", "occupied", "occupancy_missing",
 ]
-ANALYSIS_ONLY_COLS: list[str] = ["kwh_per_person"]  # use the target; never feed to a model
+# Not model features: kwh_per_person uses the target; reference keys are grouping keys for
+# src.features.reference.reference_profile (contamination guard).
+ANALYSIS_ONLY_COLS: list[str] = ["kwh_per_person"] + REF_KEY_COLS
 
 
 def build_features(df: pd.DataFrame, base_temp: float = C.BASE_TEMP_C, staff: int = C.STAFF,
@@ -34,6 +37,7 @@ def build_features(df: pd.DataFrame, base_temp: float = C.BASE_TEMP_C, staff: in
     out = add_calendar_features(out)
     out = add_thermal_features(out, base_temp=base_temp)
     out = add_occupancy_features(out, staff=staff, occupied_min=occupied_min)
+    out = add_reference_keys(out)
     assert C.ENERGY not in FEATURE_COLS
     # Stable column order: input columns, missing canonical columns, then all derived columns.
     for c in C.CANON_COLS:
