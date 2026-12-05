@@ -1,7 +1,7 @@
 """Experiment: does a slow thermal-lag feature (past-only rolling mean temperature, 72 h / 168 h)
 change block kWh, LOMO-CV and injection recovery?  Result and decision: reports/model_performance.md.
 
-    python -m src.models.exp_thermal_lag <eda_numbers.json> <out.json>
+    python -m src.models.exp_thermal_lag <input.xlsx|csv> <eda_numbers.json> <out.json>
 """
 import sys, json, time, pandas as pd, numpy as np
 
@@ -14,13 +14,17 @@ from src.models.evaluation import cross_validate, injection_experiment, default_
 from src.models.model_config import ModelConfig
 
 
-def main():
-    f, fc = build_features(preprocess(load_dataset("data/raw/Dataset_2025_ENERGY_AI_HACKATHON_v2.xlsx")))
+def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    if len(argv) != 3:
+        raise SystemExit("usage: python -m src.models.exp_thermal_lag <input.xlsx|csv> <eda_numbers.json> <out.json>")
+    input_path, eda_path, out_path = argv
+    f, fc = build_features(preprocess(load_dataset(input_path)))
     f = f.sort_values(C.TIMESTAMP)
     t = f[C.TEMP].shift(1)  # past-only
     for h in (72, 168):
         f[f"temp_roll{h}"] = t.rolling(h, min_periods=h // 2).mean()
-    eda = json.load(open(sys.argv[1]))["workhour_candidates"]
+    eda = json.load(open(eda_path))["workhour_candidates"]
     variants = {"base": fc, "+roll72": fc + ["temp_roll72"], "+roll168": fc + ["temp_roll168"]}
     out = {}
     for name, cols in variants.items():
@@ -39,7 +43,7 @@ def main():
                          per_month={k: v["nmbe_pct"] for k, v in cv["per_block"].items()},
                          inj=[(r["scenario"]["start"], r["scenario"].get("pct", "40kWh"), r["robust"]["recovered_pct"]) for r in inj])
         print(name, json.dumps(out[name], default=str), flush=True)
-    json.dump(out, open(sys.argv[2], "w"), default=str, indent=1)
+    json.dump(out, open(out_path, "w"), default=str, indent=1)
 
 
 if __name__ == "__main__":

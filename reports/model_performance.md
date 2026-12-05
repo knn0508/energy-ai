@@ -95,7 +95,7 @@ All block scenarios meet the ≥ 70 % target (weakest: Oct workday block, 93.6 %
 ## Experiment: slow thermal-lag feature (6 Dec) — NOT adopted
 Question (EDA caveat): is part of the Aug–Sep "waste" just building thermal mass (late-summer
 cooling at the same outdoor temperature)? Added past-only rolling mean temperature over 72 h or 168 h to
-the 23 features. Reproduce: `python -m src.models.exp_thermal_lag <eda_numbers.json> <out.json>`.
+the 23 features. Reproduce: `python -m src.models.exp_thermal_lag data/raw/Dataset_2025_ENERGY_AI_HACKATHON_v2.xlsx /home/kanan/energy-ai/coord/handoff/data/eda_numbers.json <out.json>`.
 Signed residual Σ(actual − baseline) over workday 08–17 of each EDA window, ÷ EDA kWh:
 
 | variant | Jun–Jul | **Aug–Sep** | Apr–May | Nov 12–28 | Jan 21–31 | Aug 13–20 | clean CV(RMSE) / NMBE | upper cov. | **Oct +25 % block recovery** |
