@@ -23,3 +23,4 @@ Live per-agent status: `status.sh` (or the `monitor` tmux window). This file hol
 | 2026-12-06 00:00 | agent/features (6269957) reference_profile | orchestrator | 40 passed in 6.54s |
 | 2026-12-06 00:10 | agent/data (46fd215) EDA report | orchestrator | 40 passed in 6.47s; eda script reproduces json byte-identical |
 | 2026-12-06 00:20 | agent/features (f597df8) similar_day_reference | orchestrator | 44 passed in 6.91s; 6 EDA blocks reproduced at 0.92–1.12× EDA kWh |
+| 2026-12-06 00:30 | agent/features (b65e5ab) similar-day trimming n_pass=3 | orchestrator | 45 passed in 6.20s; 2025 blocks 0.93–1.12× EDA; synth majority block 99.5% |

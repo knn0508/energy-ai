@@ -40,9 +40,28 @@ def _daily_table(feat: pd.DataFrame, exclude_imputed: bool) -> pd.DataFrame:
     return day.reset_index()
 
 
+def _match(allowed, dtemp, rate, k, temp_tol, min_ref):
+    n = len(rate)
+    ref_rate = np.full(n, np.nan)
+    ref_n = np.zeros(n, dtype=int)
+    method = np.full(n, None, dtype=object)
+    for i in range(n):
+        cand = np.flatnonzero(allowed[i])
+        if cand.size == 0:
+            continue
+        within = cand[dtemp[i, cand] <= temp_tol]
+        use, m = (within, "similar_temp") if within.size >= min_ref else (cand, "nearest")
+        use = use[np.argsort(dtemp[i, use], kind="stable")[:k]]
+        ref_rate[i] = np.median(rate[use])
+        ref_n[i] = use.size
+        method[i] = m
+    return ref_rate, ref_n, method
+
+
 def similar_day_reference(feat: pd.DataFrame, k: int = 10, temp_tol: float = 1.5,
                           exclude_window_days: int = 14, min_ref: int = 3,
-                          exclude_imputed: bool = True) -> pd.DataFrame:
+                          exclude_imputed: bool = True, n_pass: int = 3,
+                          trim_thr: float = 0.10) -> pd.DataFrame:
     """One row per workday: work-hour kWh vs median of the K most similar clean workdays.
 
     Candidates: clean workdays (all work hours measured) whose daily mean temperature is within
@@ -54,6 +73,10 @@ def similar_day_reference(feat: pd.DataFrame, k: int = 10, temp_tol: float = 1.5
     `ref_kwh` = median kWh per work hour of the reference days × the target's work hours, so
     days with a different number of work hours stay comparable. `ratio = work_kwh / ref_kwh`
     is only filled for clean target days (partial days would understate it).
+
+    Trimming (`n_pass` > 1): after each pass, days with ratio > 1 + `trim_thr` are removed from
+    the reference pool and the references are recomputed, so a waste block that is a large share
+    of its temperature regime stops inflating its own reference. `n_pass=1` disables it.
 
     Limitation: the median is robust only while waste days are a minority of the similar-temperature
     days. If one waste block covers most days of a temperature regime (e.g. the only hot weeks),
@@ -70,21 +93,17 @@ def similar_day_reference(feat: pd.DataFrame, k: int = 10, temp_tol: float = 1.5
 
     gap_days = np.abs((dates[:, None] - dates[None, :]) / np.timedelta64(1, "D"))
     dtemp = np.abs(temps[:, None] - temps[None, :])
-    allowed = clean[None, :] & (gap_days >= max(exclude_window_days, 1)) & np.isfinite(dtemp)
+    base_ok = (gap_days >= max(exclude_window_days, 1)) & np.isfinite(dtemp)
 
-    ref_rate = np.full(len(day), np.nan)
-    ref_n = np.zeros(len(day), dtype=int)
-    method = np.full(len(day), None, dtype=object)
-    for i in range(len(day)):
-        cand = np.flatnonzero(allowed[i])
-        if cand.size == 0:
-            continue
-        within = cand[dtemp[i, cand] <= temp_tol]
-        use, m = (within, "similar_temp") if within.size >= min_ref else (cand, "nearest")
-        use = use[np.argsort(dtemp[i, use], kind="stable")[:k]]
-        ref_rate[i] = np.median(rate[use])
-        ref_n[i] = use.size
-        method[i] = m
+    pool = clean.copy()
+    for _ in range(max(n_pass, 1)):
+        ref_rate, ref_n, method = _match(base_ok & pool[None, :], dtemp, rate, k, temp_tol, min_ref)
+        ratio = rate / ref_rate
+        # trim days that look wasteful from the reference pool, then recompute
+        new_pool = clean & ~(ratio > 1 + trim_thr)
+        if (new_pool == pool).all():
+            break
+        pool = new_pool
 
     day["ref_kwh"] = ref_rate * day["work_hours"].to_numpy()
     day["ratio"] = np.where(clean, day["work_kwh"] / day["ref_kwh"], np.nan)
