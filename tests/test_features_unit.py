@@ -1,5 +1,4 @@
-"""Unit tests for src.features. Fixture: real 2025 file mapped to canonical names locally
-(the loader is not merged yet; mapping lives only in this test file)."""
+"""Unit tests for src.features. Fixture: real 2025 file via load_dataset() + preprocess()."""
 from __future__ import annotations
 
 import time
@@ -10,6 +9,8 @@ import pandas as pd
 import pytest
 
 from src import contracts as C
+from src.data.loader import load_dataset
+from src.data.preprocessing import preprocess
 from src.features import ANALYSIS_ONLY_COLS, build_features
 
 RAW = Path(__file__).resolve().parents[1] / "data/raw/Dataset_2025_ENERGY_AI_HACKATHON_v2.xlsx"
@@ -19,20 +20,7 @@ RAW = Path(__file__).resolve().parents[1] / "data/raw/Dataset_2025_ENERGY_AI_HAC
 def canon() -> pd.DataFrame:
     if not RAW.exists():
         pytest.skip("raw 2025 file not available")
-    r = pd.read_excel(RAW, header=9)
-    cols = list(r.columns)  # positional, test-only mapping
-    ts = pd.to_datetime(r[cols[0]].astype(str) + " " + r[cols[1]].astype(str))
-    day = r[cols[3]].map(C.normalize_label)
-    hour = r[cols[4]].map(C.normalize_label)
-    return pd.DataFrame({
-        C.TIMESTAMP: ts,
-        C.ENERGY: r[cols[2]].astype(float),
-        C.TEMP: r[cols[5]].astype(float),
-        C.OCCUPANCY: r[cols[6]].astype(float),
-        C.IS_WORKDAY: day.isin(C.WORKDAY_VALUES),
-        C.IS_WORK_HOUR: hour.isin(C.WORK_HOUR_VALUES),
-        C.IS_IMPUTED: False,
-    })
+    return preprocess(load_dataset(RAW))
 
 
 def synth(start="2030-03-01", hours=24 * 10, occ=True) -> pd.DataFrame:
@@ -144,3 +132,32 @@ def test_speed(canon):
     t0 = time.perf_counter()
     build_features(canon)
     assert time.perf_counter() - t0 < 1.0
+
+
+# ── End-to-end: raw file -> load_dataset -> preprocess -> build_features
+
+def test_e2e_real_file(canon):
+    out, cols = build_features(canon)
+    assert len(out) == len(canon) == 8760
+    assert set(cols) <= set(out.columns)
+    # every model feature is populated except the documented NaN sources
+    allowed_nan = {"temp_lag1", "temp_lag2", "temp_lag3", "temp_roll3", "temp_roll24",
+                   "hours_since_work_start", C.OCCUPANCY, "occ_ratio"}
+    for c in set(cols) - allowed_nan:
+        assert out[c].notna().all(), c
+    assert out["temp_lag3"].isna().sum() == 3 and out["temp_roll3"].isna().sum() == 1
+
+
+def test_e2e_long_energy_gap(canon):
+    """preprocess leaves energy NaN on gaps > 3 h; features must not depend on it or crash."""
+    raw = load_dataset(RAW)
+    raw = raw.drop(index=raw.index[1000:1010]).reset_index(drop=True)
+    gap = preprocess(raw)
+    assert gap[C.ENERGY].isna().sum() == 10
+    out, _ = build_features(gap)
+    ref, _ = build_features(canon)
+    assert len(out) == 8760
+    keep = ~gap[C.IS_IMPUTED].to_numpy()
+    for c in ("hour", "day_part", C.IS_WORKDAY, "cdh"):
+        assert (out.loc[keep, c].to_numpy() == ref.loc[keep, c].to_numpy()).all()
+    assert np.isnan(out.loc[gap[C.ENERGY].isna(), "kwh_per_person"]).all()
