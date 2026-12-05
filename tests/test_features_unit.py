@@ -210,3 +210,72 @@ def test_reference_on_real_file_below_actual(canon):
     prof = reference_profile(feat, q=0.10)
     assert prof["ref_kwh"].notna().all()
     assert (prof["ref_kwh"] <= feat[C.ENERGY].fillna(np.inf)).mean() > 0.85
+
+
+# ── Day-level similar-workday reference
+
+def _workday_frame(n_days=120, start="2032-02-02", seed=1):
+    """Synthetic building: night 40 kWh, work hours 300 kWh, temp varies slowly by day."""
+    ts = pd.date_range(start, periods=24 * n_days, freq="h")
+    rng = np.random.default_rng(seed)
+    day_idx = (ts - ts[0]).days
+    # several warm/cold cycles so every temperature level occurs both inside and outside a block
+    day_temp = 15 + 10 * np.sin(np.arange(n_days) / 2.5)
+    df = pd.DataFrame({C.TIMESTAMP: ts, C.TEMP: day_temp[day_idx] + rng.normal(0, 0.3, len(ts))})
+    wd = ts.day_of_week < 5
+    wh = wd & (ts.hour >= 8) & (ts.hour < 18)
+    df[C.ENERGY] = np.where(wh, 300.0, 40.0) * rng.normal(1, 0.01, len(ts))
+    df[C.IS_WORKDAY] = wd
+    df[C.IS_WORK_HOUR] = wh
+    df[C.IS_IMPUTED] = False
+    return df
+
+
+def test_similar_day_detects_block():
+    from src.features import similar_day_reference
+    df = _workday_frame()
+    ts = df[C.TIMESTAMP]
+    blk = (ts >= ts[0] + pd.Timedelta(days=40)) & (ts < ts[0] + pd.Timedelta(days=54))
+    df.loc[blk & df[C.IS_WORK_HOUR], C.ENERGY] *= 1.25
+    feat, _ = build_features(df)
+    d = similar_day_reference(feat)
+    in_blk = (d["date"] >= ts[0] + pd.Timedelta(days=40)) & (d["date"] < ts[0] + pd.Timedelta(days=54))
+    assert d.loc[in_blk, "ratio"].between(1.2, 1.3).all()
+    assert d.loc[~in_blk, "ratio"].between(0.95, 1.05).all()
+    # kWh estimate within ±5 % of the injected excess
+    true_excess = 0.25 * df.loc[blk & df[C.IS_WORK_HOUR], C.ENERGY].sum() / 1.25
+    assert d.loc[in_blk, "excess_kwh"].sum() == pytest.approx(true_excess, rel=0.05)
+    assert set(d.columns) >= {"ref_kwh", "ratio", "ref_n", "ref_method"}
+    assert (d["date"].dt.day_of_week < 5).all()
+
+
+def test_similar_day_unclean_and_fallback():
+    from src.features import similar_day_reference
+    df = _workday_frame(n_days=40)
+    ts = df[C.TIMESTAMP]
+    noon = ts == ts[0] + pd.Timedelta(days=1, hours=12)
+    df.loc[noon, C.ENERGY] = np.nan
+    df.loc[noon, C.IS_IMPUTED] = True
+    feat, _ = build_features(df)
+    d = similar_day_reference(feat, temp_tol=0.01, min_ref=3)
+    day1 = d["date"] == (ts[0] + pd.Timedelta(days=1)).normalize()
+    assert not d.loc[day1, "clean"].any() and d.loc[day1, "ratio"].isna().all()
+    assert d.loc[day1, "ref_kwh"].notna().all()
+    assert (d["ref_method"] == "nearest").any()
+    assert d["ref_n"].max() <= 10
+
+
+def test_similar_day_no_workdays():
+    from src.features import similar_day_reference
+    df = synth(start="2033-01-01", hours=48)  # Sat+Sun only
+    feat, _ = build_features(df)
+    assert similar_day_reference(feat).empty
+
+
+def test_similar_day_real_file(canon):
+    from src.features import similar_day_reference
+    feat, _ = build_features(canon)
+    d = similar_day_reference(feat)
+    assert len(d) == int(feat.groupby(feat[C.TIMESTAMP].dt.date)[C.IS_WORKDAY].first().sum())
+    assert d["ref_kwh"].notna().all()
+    assert 0.9 < d["ratio"].median() < 1.1
