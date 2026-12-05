@@ -33,3 +33,27 @@ Live per-agent status: `status.sh` (or the `monitor` tmux window). This file hol
 | 2026-12-06 02:10 | agent/pipeline (623660e, 874c3ff) runtime test + README | orchestrator | ok |
 | 2026-12-06 02:12 | agent/dashboard (9292c11) Streamlit app | orchestrator | 108 passed, 1 skipped in 61.61s (0:01:01); app boots (health ok); fixture gated by env |
 | 2026-12-06 02:40 | agent/anomaly (369b5b1) generate_findings v1 | orchestrator | 119 passed; 2025 → 8 rows, E2E 11.7 s, 7 iş saatları blocks ≈ EDA windows |
+
+## ⏸ PAUSE — 2026-12-06 (usage limit, Sənan's instruction)
+**State of main (71b23e5):** every module merged and working end to end. Full suite: [exited with code 0].
+- `python run_pipeline.py --input data/raw/Dataset_2025_ENERGY_AI_HACKATHON_v2.xlsx --output findings.xlsx`
+  → 7 official rows (all `iş saatları`, windows ≈ EDA), waste 77 970 kWh (6.5 %), 9 746 AZN/yr,
+  + 1 `struktur` row (non-workday gap 16 554 kWh) in `Detallar` only; ~8 s.
+- QA harness (fixed scenarios, seed 7, verified by orchestrator): recall 7/7, day-part 7/7, kWh bonus 7/7.
+- Milestone 7 Dec (first ≤25-row findings) reached on 6 Dec.
+
+**Decisions made (don't re-litigate):** signed-kWh rule; `struktur` confidence level (constant offset
+without edges → not a finding, not in headline savings); ml q_upper 0.88; thermal-lag feature rejected;
+no further ml threshold tuning without a QA scenario showing gain and no regression.
+
+**On resume — orchestrator, in order:**
+1. Read `coord/handoff/*/RESUME.md` and `status.sh`; review + merge any REVIEW_REQUIRED branches.
+2. **TOP RISK — held-out gap.** QA private held-out (partial, before pause): seed 100 recall 5/6, kWh bonus 3/6;
+   seed 101 recall 4/6, bonus 4/6 (missed a night event and a workday-% event) — vs 7/7 on the fixed harness.
+   ⇒ v3 partly fits the fixed scenarios. QA runs seeds 102–109 (command in coord/handoff/qa/RESUME.md), reports
+   to orchestrator only; orchestrator passes failure CLASSES (not seeds) to anomaly. Keep held-out raw results
+   out of agents' reach by instruction (anomaly must not read coord/handoff/qa/private_holdout/).
+3. Tariff 0.125 AZN/kWh — Sənan to verify category before slides.
+4. 8–9 Dec gates: stress tests (other year/short file/missing occupancy) already pass in
+   `tests/test_e2e_unseen.py`; next: fresh-clone install test, offline demo, 7 slides, `v1.0` tag on 10 Dec.
+| 2026-12-06 03:30 | dashboard (daf5e24); anomaly v3, ml model card, pipeline README, qa holdout — batch --no-test, then one full suite | orchestrator | [exited with code 0] |
