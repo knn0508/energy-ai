@@ -31,8 +31,13 @@ class BaselineModel:
         self.categories = {}
         for c in self.feature_cols:
             s = X[c]
-            if s.dtype == object or isinstance(s.dtype, pd.CategoricalDtype) or pd.api.types.is_string_dtype(s):
-                self.categories[c] = sorted(map(str, s.dropna().unique()))
+            if isinstance(s.dtype, pd.CategoricalDtype):
+                self.categories[c] = [str(v) for v in s.cat.categories]
+            elif s.dtype == object or pd.api.types.is_string_dtype(s):
+                nn = s.dropna()
+                if pd.to_numeric(nn, errors="coerce").notna().all():  # e.g. object column of numbers / NA
+                    continue
+                self.categories[c] = sorted(map(str, nn.unique()))
 
     def encode(self, X: pd.DataFrame) -> pd.DataFrame:
         missing = [c for c in self.feature_cols if c not in X.columns]
@@ -42,17 +47,15 @@ class BaselineModel:
         for c in self.feature_cols:
             s = X[c]
             if c in self.categories:
-                lut = {v: i for i, v in enumerate(self.categories[c])}
-                out[c] = s.map(lambda v: lut.get(str(v), np.nan) if pd.notna(v) else np.nan).astype(float)
+                lut = {v: float(i) for i, v in enumerate(self.categories[c])}
+                out[c] = s.astype(object).where(s.notna(), None).map(
+                    lambda v: lut.get(str(v), np.nan) if v is not None else np.nan).astype(float)
             else:
-                out[c] = pd.to_numeric(s.astype(float) if s.dtype == bool else s, errors="coerce").astype(float)
+                s = s.astype(object).where(s.notna(), np.nan) if s.dtype == object else s
+                if pd.api.types.is_bool_dtype(s):
+                    s = s.astype(float)
+                out[c] = pd.to_numeric(s, errors="coerce").astype(float)
         return out
-
-    def _monotone(self) -> list[int]:
-        cfg = self.config
-        if not cfg.use_monotone:
-            return [0] * len(self.feature_cols)
-        return [1 if c in cfg.monotone_inc and c not in self.categories else 0 for c in self.feature_cols]
 
     # ── fit / predict ───────────────────────────────────────────────────────────────────────
     def fit(self, X: pd.DataFrame, y, sample_weight=None, quantiles: tuple[str, ...] = ("baseline", "upper")):
@@ -66,8 +69,8 @@ class BaselineModel:
         alphas = {"baseline": self.config.quantile_baseline, "upper": self.config.quantile_upper}
         cat_idx = [i for i, c in enumerate(self.feature_cols) if c in self.categories]
         for name in quantiles:
-            params = dict(self.config.lgb_params(), objective="quantile", alpha=alphas[name],
-                          monotone_constraints=self._monotone(), monotone_constraints_method="advanced")
+            # NB: LightGBM rejects monotone_constraints with objective="quantile" (checked on 4.7.0).
+            params = dict(self.config.lgb_params(), objective="quantile", alpha=alphas[name])
             reg = lgb.LGBMRegressor(**params)
             reg.fit(Xe[ok], y[ok], sample_weight=None if w is None else w[ok],
                     categorical_feature=cat_idx if cat_idx else "auto")

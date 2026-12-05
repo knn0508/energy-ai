@@ -1,7 +1,7 @@
 """Configuration for the counterfactual baseline model (owner: ml)."""
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass
 
 from src import contracts as C
 
@@ -12,9 +12,6 @@ DEFAULT_EXCLUDE = (
     C.TIMESTAMP, C.ENERGY, C.IS_IMPUTED, "month", "day_of_year", "doy", "week", "weekofyear",
     "week_of_year", "date", "year", "day", "dom", "day_of_month", "quarter",
 )
-
-# Energy should not decrease when these drivers increase (applied only if the column is present).
-DEFAULT_MONOTONE_INC = ("cdh", "hdh", C.OCCUPANCY, "occ_ratio")
 
 
 @dataclass
@@ -30,8 +27,6 @@ class ModelConfig:
     reg_lambda: float = 1.0
     seed: int = 42
     n_jobs: int = 4
-    use_monotone: bool = True
-    monotone_inc: tuple = DEFAULT_MONOTONE_INC
     exclude_features: tuple = DEFAULT_EXCLUDE
 
     # Robust iterative fit
