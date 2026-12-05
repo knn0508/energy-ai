@@ -1,0 +1,152 @@
+"""Hour- and segment-level waste scores (owner: anomaly).
+
+Unit of detection = a *segment*: a maximal run of consecutive hours with the same day part
+(one workday's 08:00–17:59, one night 23:00–04:59, one weekend/holiday block, …).
+Single hourly flags are noise (~15 % of clean hours exceed q85), so nothing is reported per hour.
+
+Two residual sources:
+- "model":  energy − baseline_kwh (ml q50 counterfactual) on every day part;
+- "rule":   non-working-day energy − median of measured workday-night hours within ±W days
+            (both unoccupied; a model fitted on the whole period cannot see a waste that lasts
+            all year, a rule with an independent reference can).
+"""
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+
+from src import contracts as C
+
+SEGMENT_COLS = ["seg", "day_part", "source", "start", "end", "n_hours", "n_valid", "actual_sum",
+                "base_sum", "resid_sum", "resid_mean", "base_mean", "temp_mean", "occ_mean"]
+
+
+def day_parts(df: pd.DataFrame) -> pd.Series:
+    """Official day part per hour: the feature column if present, else from is_workday + hour."""
+    if "day_part" in df.columns:
+        dp = df["day_part"].astype(str)
+        if dp.isin(C.DAY_PARTS).all():
+            return dp
+    ts = pd.to_datetime(df[C.TIMESTAMP])
+    wd = df[C.IS_WORKDAY].astype(bool) if C.IS_WORKDAY in df else ts.dt.dayofweek < 5
+    dp = ts.dt.hour.map(C.hour_to_day_part)
+    return dp.where(wd, C.DP_NONWORKDAY).astype(str)
+
+
+def valid_mask(df: pd.DataFrame, base_col: str) -> pd.Series:
+    """Hours whose residual may be counted: measured energy, a baseline, not imputed."""
+    m = df[C.ENERGY].notna() & df[base_col].notna()
+    if C.IS_IMPUTED in df:
+        m &= ~df[C.IS_IMPUTED].fillna(False).astype(bool)
+    return m
+
+
+def prepare_hourly(pred_df: pd.DataFrame) -> pd.DataFrame:
+    """Sorted hourly frame with `dp`, segment id `seg`, `date` and model residual `resid`."""
+    h = pred_df.copy()
+    h[C.TIMESTAMP] = pd.to_datetime(h[C.TIMESTAMP])
+    h = h.sort_values(C.TIMESTAMP).reset_index(drop=True)
+    h["dp"] = day_parts(h).values
+    step = h[C.TIMESTAMP].diff() != pd.Timedelta(hours=1)
+    h["seg"] = ((h["dp"] != h["dp"].shift()) | step).cumsum() - 1
+    h["date"] = h[C.TIMESTAMP].dt.normalize()
+    ok = valid_mask(h, C.BASELINE)
+    h["resid"] = (h[C.ENERGY] - h[C.BASELINE]).where(ok)
+    return h
+
+
+def offhours_rule_baseline(h: pd.DataFrame, window_days: int = 7, min_ref_hours: int = 12) -> pd.Series:
+    """Rule reference for non-working-day hours: median of measured workday-night hours ±window days.
+
+    NaN for other hours or when the window holds fewer than `min_ref_hours` reference hours.
+    """
+    out = pd.Series(np.nan, index=h.index)
+    ok = valid_mask(h.assign(_b=0.0), "_b")
+    ref = h.loc[ok & (h["dp"] == C.DP_NIGHT), [C.TIMESTAMP, C.ENERGY]]
+    nw = h["dp"] == C.DP_NONWORKDAY
+    if ref.empty or not nw.any():
+        return out
+    rt = ref[C.TIMESTAMP].values
+    rv = ref[C.ENERGY].to_numpy(float)
+    w = np.timedelta64(window_days, "D")
+    for d, idx in h[nw].groupby("date").groups.items():
+        d64 = np.datetime64(d)
+        lo, hi = np.searchsorted(rt, d64 - w), np.searchsorted(rt, d64 + w + np.timedelta64(1, "D"))
+        if hi - lo >= min_ref_hours:
+            out.loc[idx] = float(np.median(rv[lo:hi]))
+    return out
+
+
+def segment_table(h: pd.DataFrame, base_col: str, source: str,
+                  day_parts_only: list[str] | None = None) -> pd.DataFrame:
+    """Aggregate hours into segments using residual energy − `base_col` (signed, valid hours only)."""
+    ok = valid_mask(h, base_col)
+    sub = h if day_parts_only is None else h[h["dp"].isin(day_parts_only)]
+    if sub.empty:
+        return pd.DataFrame(columns=SEGMENT_COLS)
+    okk = ok.loc[sub.index]
+    e = sub[C.ENERGY].where(okk)
+    b = sub[base_col].where(okk)
+    g = pd.DataFrame({
+        "seg": sub["seg"], "day_part": sub["dp"], "ts": sub[C.TIMESTAMP], "valid": okk,
+        "actual": e, "base": b, "resid": e - b,
+        "temp": sub[C.TEMP] if C.TEMP in sub else np.nan,
+        "occ": sub[C.OCCUPANCY] if C.OCCUPANCY in sub else np.nan,
+    }).groupby("seg", sort=True)
+    t = g.agg(day_part=("day_part", "first"), start=("ts", "min"), end=("ts", "max"),
+              n_hours=("ts", "size"), n_valid=("valid", "sum"), actual_sum=("actual", "sum"),
+              base_sum=("base", "sum"), resid_sum=("resid", "sum"), temp_mean=("temp", "mean"),
+              occ_mean=("occ", "mean")).reset_index()
+    nv = t["n_valid"].replace(0, np.nan)
+    t["resid_mean"] = t["resid_sum"] / nv
+    t["base_mean"] = t["base_sum"] / nv
+    t["source"] = source
+    return t[SEGMENT_COLS]
+
+
+def noise_scale(resid_mean: pd.Series, base_mean: pd.Series) -> float:
+    """Segment-to-segment noise: robust (MAD) scale of first differences / √2.
+
+    Differencing makes it insensitive to long elevated blocks (which inflate a plain MAD), so it
+    measures day-to-day scatter only. Floored at 0.5 % of the typical baseline.
+    """
+    r = resid_mean.dropna().to_numpy(float)
+    floor = max(0.005 * float(np.nanmedian(base_mean)) if base_mean.notna().any() else 0.0, 1e-3)
+    if r.size < 3:
+        return floor
+    d = np.diff(r)
+    s = 1.4826 * float(np.median(np.abs(d - np.median(d)))) / np.sqrt(2)
+    return max(s, floor)
+
+
+def score_segments(seg: pd.DataFrame, cfg: dict) -> pd.DataFrame:
+    """Add z, rel, hi, lo flags per segment (noise estimated per source × day part)."""
+    seg = seg.copy()
+    seg["sigma"] = np.nan
+    for _, idx in seg.groupby(["source", "day_part"]).groups.items():
+        s = seg.loc[idx]
+        seg.loc[idx, "sigma"] = noise_scale(s["resid_mean"], s["base_mean"])
+    seg["z"] = seg["resid_mean"] / seg["sigma"]
+    seg["rel"] = seg["resid_mean"] / seg["base_mean"].where(seg["base_mean"] > 0)
+    has = seg["n_valid"] > 0
+    min_rel = np.where(seg["source"] == "rule", max(cfg["min_rel_hi"], cfg["offhours_min_rel"]), cfg["min_rel_hi"])
+    seg["hi"] = has & (seg["z"] >= cfg["z_hi"]) & (seg["rel"].fillna(0) >= min_rel) \
+        & (seg["resid_mean"] >= cfg["min_abs_hi_kwh_h"])
+    seg["lo"] = has & (seg["z"] >= cfg["z_lo"]) & (seg["resid_mean"] > 0)
+    seg["pos"] = has & (seg["resid_mean"] > 0)
+    return seg
+
+
+def detect_segments(pred_df: pd.DataFrame, cfg: dict) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Return (hourly frame with residual columns, scored segment table for all sources)."""
+    h = prepare_hourly(pred_df)
+    tables = [segment_table(h, C.BASELINE, "model")]
+    if cfg.get("offhours_rule", True):
+        h["rule_base"] = offhours_rule_baseline(h, cfg["offhours_ref_window_days"], cfg["offhours_min_ref_hours"])
+        if h["rule_base"].notna().any():
+            tables.append(segment_table(h, "rule_base", "rule", [C.DP_NONWORKDAY]))
+    seg = pd.concat([t for t in tables if not t.empty], ignore_index=True) if any(
+        not t.empty for t in tables) else pd.DataFrame(columns=SEGMENT_COLS)
+    if seg.empty:
+        return h, seg.assign(sigma=[], z=[], rel=[], hi=[], lo=[], pos=[])
+    return h, score_segments(seg, cfg)
