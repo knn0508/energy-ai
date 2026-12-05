@@ -41,6 +41,10 @@ def validate(df: pd.DataFrame, staff: int = STAFF) -> ValidationReport:
     if n == 0:
         r.errors.append("empty dataset")
         return r
+    for note in df.attrs.get("load_notes", []):
+        r.warnings.append(f"loader: {note}")
+    if df.attrs.get("source_columns"):
+        r.stats["source_columns"] = "; ".join(f"{k}←{v}" for k, v in df.attrs["source_columns"].items())
     ts = df[TIMESTAMP]
     e = df[ENERGY]
     r.stats["period_start"] = _fmt_ts(ts.min())

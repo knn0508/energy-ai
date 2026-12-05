@@ -60,4 +60,6 @@ def preprocess(df: pd.DataFrame, max_gap_h: int = MAX_INTERP_GAP_H) -> pd.DataFr
                            index=full)
     d[IS_WORK_HOUR] = d[IS_WORK_HOUR].astype("boolean").fillna(default_wh).astype(bool)
     d[IS_IMPUTED] = (d[IS_IMPUTED].fillna(False).astype(bool) | imputed).astype(bool)
-    return d.reset_index()[CANON_COLS]
+    out = d.reset_index()[CANON_COLS]
+    out.attrs = dict(df.attrs)
+    return out
