@@ -61,10 +61,11 @@ def heatmap(hourly: pd.DataFrame, only_flagged: bool = True) -> go.Figure:
     return fig
 
 
-def waste_bar(findings: pd.DataFrame, col: str, title: str) -> go.Figure:
-    s = waste_by(findings, col)
-    fig = go.Figure(go.Bar(x=s.values, y=s.index, orientation="h", marker_color=COL_WASTE,
-                           hovertemplate="%{y}: %{x:,.0f} kVt·saat<extra></extra>"))
+def waste_bar(findings: pd.DataFrame, col: str, title: str, value: str = "excess_kwh",
+              unit: str = "kVt·saat", color: str = COL_WASTE) -> go.Figure:
+    s = waste_by(findings, col, value)
+    fig = go.Figure(go.Bar(x=s.values, y=s.index, orientation="h", marker_color=color,
+                           hovertemplate=f"%{{y}}: %{{x:,.0f}} {unit}<extra></extra>"))
     fig.update_layout(title=title, height=max(220, 60 + 35 * len(s)), margin=dict(l=10, r=10, t=40, b=10),
-                      xaxis_title="kVt·saat", yaxis=dict(autorange="reversed"))
+                      xaxis_title=unit, yaxis=dict(autorange="reversed"))
     return fig

@@ -1,0 +1,158 @@
+"""Group scored segments into events (owner: anomaly).
+
+An event = a run of segments of ONE day part (and one residual source) that are consecutive in
+that day part's own sequence (workday 08–17 segments skip weekends, etc.). One recurring daily
+problem → one event, start = first strongly elevated segment, end = last one (tight window).
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+import numpy as np
+import pandas as pd
+
+from src import contracts as C
+
+
+@dataclass
+class Event:
+    day_part: str
+    source: str
+    segs: list[int]                       # segment ids (hourly `seg`)
+    start: pd.Timestamp
+    end: pd.Timestamp                     # timestamp of the last hour
+    kwh: float                            # signed Σ(actual − reference) over valid hours
+    actual_sum: float
+    base_sum: float
+    n_valid: int
+    n_hi: int
+    z_max: float
+    parts: list[str] = field(default_factory=list)  # constituent day parts (for "bütün gün")
+
+    @property
+    def rel(self) -> float:
+        return self.kwh / self.base_sum if self.base_sum > 0 else np.nan
+
+
+def _max_gap(cfg: dict, dp: str) -> pd.Timedelta:
+    g = cfg["max_gap_days"]
+    return pd.Timedelta(days=float(g.get(dp, g["default"])))
+
+
+def _runs(seq: pd.DataFrame, cfg: dict) -> list[list[int]]:
+    """Row positions of candidate runs in one (source, day part) sequence, already trimmed."""
+    runs, cur, bridged, last_end = [], [], [], None
+    max_gap = _max_gap(cfg, seq["day_part"].iloc[0]) if len(seq) else None
+
+    def close():
+        nonlocal cur, bridged
+        r = cur
+        while r and not seq.iloc[r[-1]]["hi"]:
+            r = r[:-1]
+        while r and not seq.iloc[r[0]]["hi"]:
+            r = r[1:]
+        if r:
+            runs.append(r)
+        cur, bridged = [], []
+
+    for i in range(len(seq)):
+        s = seq.iloc[i]
+        if s["n_valid"] == 0:          # no data: neither extends nor breaks the run
+            continue
+        if cur and last_end is not None and s["start"] - last_end > max_gap:
+            close()
+        if s["lo"]:
+            cur.extend(bridged)
+            bridged = []
+            cur.append(i)
+        elif cur and s["pos"] and len(bridged) < cfg["max_bridge"]:
+            bridged.append(i)
+        else:
+            close()
+        last_end = s["end"]
+    close()
+    return runs
+
+
+def aggregate(seg: pd.DataFrame, cfg: dict, total_kwh: float) -> list[Event]:
+    """Turn scored segments into accepted events (before all-day merge / dedupe)."""
+    events: list[Event] = []
+    if seg is None or seg.empty:
+        return events
+    min_kwh = max(cfg["min_kwh_abs"], cfg["min_kwh_frac"] * max(total_kwh, 0.0))
+    for (src, dp), seq in seg.groupby(["source", "day_part"], sort=False):
+        seq = seq.sort_values("start").reset_index(drop=True)
+        for r in _runs(seq, cfg):
+            rs = seq.iloc[r]
+            n_hi = int(rs["hi"].sum())
+            z_max = float(rs["z"].max())
+            kwh = float(rs["resid_sum"].sum())
+            base = float(rs["base_sum"].sum())
+            if n_hi < cfg["min_hi_segments"] and z_max < cfg["z_single"]:
+                continue
+            if kwh < min_kwh or base <= 0 or kwh / base < cfg["min_run_rel"]:
+                continue
+            events.append(Event(day_part=dp, source=src, segs=rs["seg"].astype(int).tolist(),
+                                start=rs["start"].min(), end=rs["end"].max(), kwh=kwh,
+                                actual_sum=float(rs["actual_sum"].sum()), base_sum=base,
+                                n_valid=int(rs["n_valid"].sum()), n_hi=n_hi, z_max=z_max, parts=[dp]))
+    return events
+
+
+def _overlap(a: Event, b: Event) -> float:
+    """Overlap of the two windows as a share of the shorter one."""
+    lo, hi = max(a.start, b.start), min(a.end, b.end)
+    inter = (hi - lo).total_seconds()
+    if inter < 0:
+        return 0.0
+    short = min((a.end - a.start).total_seconds(), (b.end - b.start).total_seconds())
+    return 1.0 if short <= 0 else inter / short
+
+
+def _combine(evs: list[Event], day_part: str) -> Event:
+    return Event(day_part=day_part, source="+".join(sorted({e.source for e in evs})),
+                 segs=sorted({s for e in evs for s in e.segs}),
+                 start=min(e.start for e in evs), end=max(e.end for e in evs),
+                 kwh=sum(e.kwh for e in evs), actual_sum=sum(e.actual_sum for e in evs),
+                 base_sum=sum(e.base_sum for e in evs), n_valid=sum(e.n_valid for e in evs),
+                 n_hi=sum(e.n_hi for e in evs), z_max=max(e.z_max for e in evs),
+                 parts=sorted({p for e in evs for p in e.parts}))
+
+
+def merge_all_day(events: list[Event], cfg: dict) -> list[Event]:
+    """Model events of ≥ N different day parts overlapping in time → one `bütün gün` event."""
+    model = [e for e in events if e.source == "model"]
+    rest = [e for e in events if e.source != "model"]
+    n = len(model)
+    parent = list(range(n))
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    for i in range(n):
+        for j in range(i + 1, n):
+            if model[i].day_part != model[j].day_part and _overlap(model[i], model[j]) >= cfg["allday_min_overlap"]:
+                parent[find(i)] = find(j)
+    groups: dict[int, list[Event]] = {}
+    for i in range(n):
+        groups.setdefault(find(i), []).append(model[i])
+    out = list(rest)
+    for g in groups.values():
+        if len({e.day_part for e in g}) >= cfg["allday_min_parts"]:
+            out.append(_combine(g, C.DP_ALLDAY))
+        else:
+            out.extend(g)
+    return out
+
+
+def dedupe(events: list[Event]) -> list[Event]:
+    """Same day part + overlapping ≥ 50 % → keep only the larger-kWh event (no double counting)."""
+    kept: list[Event] = []
+    for e in sorted(events, key=lambda e: -e.kwh):
+        if any(k.day_part == e.day_part and _overlap(k, e) >= 0.5 for k in kept):
+            continue
+        kept.append(e)
+    return kept

@@ -61,13 +61,13 @@ def heatmap_matrix(hourly: pd.DataFrame, only_flagged: bool = True) -> pd.DataFr
     return m.reindex(columns=range(24))
 
 
-def waste_by(findings: pd.DataFrame, col: str) -> pd.Series:
-    """Σ positive finding kWh grouped by `col` ('category' or 'day_part'), largest first
-    (day parts in the official order)."""
-    if findings is None or findings.empty or col not in findings:
+def waste_by(findings: pd.DataFrame, col: str, value: str = "excess_kwh") -> pd.Series:
+    """Σ positive finding `value` (kWh or 'estimated_savings_azn') grouped by `col` ('category' or
+    'day_part'), largest first (day parts in the official order)."""
+    if findings is None or findings.empty or col not in findings or value not in findings:
         return pd.Series(dtype=float)
-    kwh = pd.to_numeric(findings["excess_kwh"], errors="coerce").clip(lower=0)
-    s = kwh.groupby(findings[col].fillna("—").astype(str)).sum()
+    v = pd.to_numeric(findings[value], errors="coerce").clip(lower=0)
+    s = v.groupby(findings[col].fillna("—").astype(str)).sum(min_count=1).dropna()
     if col == "day_part":
         order = [d for d in C.DAY_PARTS if d in s.index] + [d for d in s.index if d not in C.DAY_PARTS]
         return s.reindex(order)
