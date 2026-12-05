@@ -30,12 +30,22 @@ class ModelConfig:
     exclude_features: tuple = DEFAULT_EXCLUDE
 
     # Robust iterative fit
-    robust_rounds: int = 3          # trimming rounds (0 = plain fit)
+    robust_rounds: int = 4          # trimming rounds (0 = plain fit)
     mad_k: float = 3.0              # drop hours with |residual| > k * MAD of their group
     mad_k_neg: float = 5.0          # looser threshold for negative residuals (outages/meter dips)
-    oof_folds: int = 6              # residuals are computed out-of-fold over contiguous time blocks
+    oof_folds: int = 6              # residuals are computed out-of-fold ...
+    oof_block_days: int = 14         # ... over blocks of N days assigned round-robin (0 = contiguous folds)
     min_mad_kwh: float = 1.0        # floor on MAD so flat groups don't trim everything
+    imputed_weight: float = 0.0     # preprocess-imputed hours are not real measurements → skip
     max_drop_frac: float = 0.35     # safety: never drop more than this share of a group
+    # Day-level exclusion (multi-week blocks of +20 % that hour-level trimming cannot see)
+    day_level: bool = True
+    day_k: float = 3.0              # drop a day-segment if actual/predicted ratio > center + k * MAD
+    day_center_q: float = 0.30      # "clean" center = this quantile of the group's day ratios
+    day_min_excess: float = 0.06    # ...and at least 6 % above the center
+    day_min_mad: float = 0.015      # MAD floor for ratios
+    day_min_hours: int = 3          # day-segments with fewer usable hours are not judged
+    day_max_drop_frac: float = 0.5  # never drop more than half of a group's days
     group_cols: tuple = ("day_part", C.IS_WORKDAY)
 
     quantile_baseline: float = C.QUANTILE_BASELINE

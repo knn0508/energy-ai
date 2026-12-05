@@ -55,10 +55,20 @@ def contiguous_folds(n: int, k: int) -> np.ndarray:
     return np.minimum(np.arange(n) * k // n, k - 1)
 
 
+def interleaved_folds(ts: pd.Series, k: int, block_days: int) -> np.ndarray:
+    """Blocks of `block_days` consecutive days assigned round-robin to k folds: every fold covers
+    every season (no seasonal extrapolation), yet a block never sees its own hours."""
+    day = (ts.dt.normalize() - ts.dt.normalize().min()).dt.days.to_numpy()
+    return (day // block_days) % k
+
+
 def oof_baseline(X: pd.DataFrame, y: np.ndarray, keep: np.ndarray, feature_cols, config: ModelConfig,
-                 w: np.ndarray | None = None) -> np.ndarray:
+                 w: np.ndarray | None = None, ts: pd.Series | None = None) -> np.ndarray:
     """Out-of-fold q50 prediction for every row; training uses only `keep` rows of other folds."""
-    folds = contiguous_folds(len(X), config.oof_folds)
+    if ts is not None and config.oof_block_days:
+        folds = interleaved_folds(ts, config.oof_folds, config.oof_block_days)
+    else:
+        folds = contiguous_folds(len(X), config.oof_folds)
     pred = np.full(len(X), np.nan)
     for f in np.unique(folds):
         tr = (folds != f) & keep
@@ -94,6 +104,48 @@ def trim_mask(resid: np.ndarray, groups: pd.Series, config: ModelConfig) -> tupl
     return keep, stats
 
 
+def day_trim_mask(y: np.ndarray, pred: np.ndarray, ts: pd.Series, groups: pd.Series, usable: np.ndarray,
+                  config: ModelConfig) -> tuple[np.ndarray, dict]:
+    """Day-level exclusion (True = keep). Unit = one calendar day x one (day-part, day-type) group.
+
+    Multi-week waste blocks raise every hour by only ~20 %, inside hour-level noise, but a whole
+    day-segment's consumption/prediction ratio is far less noisy. Units whose ratio exceeds the group's
+    low-quantile ("clean") ratio by > day_k * lower-side MAD (and by at least `day_min_excess`) are
+    dropped entirely.
+    """
+    keep = np.ones(len(y), dtype=bool)
+    unit = pd.Series(ts.dt.strftime("%Y-%m-%d").to_numpy(), index=groups.index) + "#" + groups
+    t = pd.DataFrame({"unit": unit.to_numpy(), "g": groups.to_numpy(),
+                      "y": np.where(usable, y, np.nan), "p": np.where(usable, pred, np.nan)})
+    t = t[np.isfinite(t["y"]) & np.isfinite(t["p"])]
+    agg = t.groupby("unit").agg(g=("g", "first"), y=("y", "sum"), p=("p", "sum"), n=("y", "size"))
+    agg = agg[(agg["n"] >= config.day_min_hours) & (agg["p"] > 0)]
+    agg["ratio"] = agg["y"] / agg["p"]
+    stats, drop_units = {}, []
+    for g, a in agg.groupby("g"):
+        if len(a) < 8:
+            continue
+        # Waste only ADDS energy and may cover a large share of days (2025: ~40 % of workdays at
+        # +20 %), which makes the ratio distribution bimodal. Anchor the "clean" level on a low
+        # quantile and measure spread from the lower side only, where waste days do not reach.
+        r = a["ratio"]
+        med = float(r.quantile(config.day_center_q))
+        low = r[r <= med]
+        mad = max(MAD_SCALE * float((med - low).median()) if len(low) >= 4 else 0.0, config.day_min_mad)
+        z = (r - med) / mad
+        bad = (z > config.day_k) & (r - med > config.day_min_excess)
+        cap = int(config.day_max_drop_frac * len(a))
+        if bad.sum() > cap:
+            bad = z.where(bad).nlargest(cap).index
+            bad = a.index.isin(bad)
+        units = list(a.index[np.asarray(bad)])
+        drop_units += units
+        stats[str(g)] = dict(days=int(len(a)), median_ratio=round(med, 4), mad=round(mad, 4),
+                             dropped_days=len(units))
+    keep[unit.isin(set(drop_units)).to_numpy()] = False
+    return keep, stats
+
+
 def data_hash(feat_df: pd.DataFrame) -> str:
     cols = [c for c in (C.TIMESTAMP, C.ENERGY, C.TEMP) if c in feat_df.columns]
     h = pd.util.hash_pandas_object(feat_df[cols], index=False).to_numpy()
@@ -113,19 +165,25 @@ def fit_baseline(feat_df: pd.DataFrame, feature_cols, config=None) -> BaselineMo
     X = df[cols]
     w = np.ones(len(df))
     if C.IS_IMPUTED in df.columns:
-        w = np.where(df[C.IS_IMPUTED].fillna(False).astype(bool), 0.3, 1.0)
-    keep = np.isfinite(y)
+        w = np.where(df[C.IS_IMPUTED].fillna(False).astype(bool), cfg.imputed_weight, 1.0)
+    keep = np.isfinite(y) & (w > 0)
     groups = group_keys(df, cfg)
+    usable = keep.copy()
+    ts = pd.to_datetime(df[C.TIMESTAMP]) if C.TIMESTAMP in df.columns else None
 
     history = []
     for r in range(cfg.robust_rounds):
-        oof = oof_baseline(X, y, keep, cols, cfg, w)
+        oof = oof_baseline(X, y, keep, cols, cfg, w, ts)
         new_keep, stats = trim_mask(y - oof, groups, cfg)
-        new_keep &= np.isfinite(y)
+        day_stats = {}
+        if cfg.day_level and ts is not None:
+            day_keep, day_stats = day_trim_mask(y, oof, ts, groups, usable, cfg)
+            new_keep &= day_keep
+        new_keep &= usable
         changed = int((new_keep != keep).sum())
         keep = new_keep
         history.append(dict(round=r + 1, kept=int(keep.sum()), dropped=int((~keep).sum()), changed=changed,
-                            groups=stats))
+                            groups=stats, day_groups=day_stats))
         if changed == 0:
             break
 

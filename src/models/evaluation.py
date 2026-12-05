@@ -76,6 +76,8 @@ def cross_validate(feat_df: pd.DataFrame, feature_cols, config=None, block: str 
         p["cv_block"] = b
         preds.append(p)
     oof = pd.concat(preds)
+    if C.IS_IMPUTED in oof.columns:  # score only real measurements
+        oof = oof[~oof[C.IS_IMPUTED].fillna(False).astype(bool)]
     y, b50, b85 = oof[C.ENERGY], oof[C.BASELINE], oof[C.UPPER]
     res = dict(
         block=block, n_blocks=len(preds), seconds=round(time.perf_counter() - t0, 1),
@@ -96,16 +98,21 @@ def cross_validate(feat_df: pd.DataFrame, feature_cols, config=None, block: str 
 
 
 # ── contamination experiment ────────────────────────────────────────────────────────────────
-def inject_plateau(feat_df: pd.DataFrame, start, n_days: int, kwh: float = 40.0,
-                   hours=(23, 0, 1, 2, 3, 4), only_nonworkday: bool = False) -> tuple[pd.DataFrame, pd.Series]:
-    """Add `kwh` to the given hours of every day in [start, start + n_days). Returns (df, injected_mask)."""
+def inject_plateau(feat_df: pd.DataFrame, start, n_days: int, kwh: float = 0.0,
+                   hours=(23, 0, 1, 2, 3, 4), only_nonworkday: bool = False, only_workday: bool = False,
+                   pct: float = 0.0) -> tuple[pd.DataFrame, pd.Series]:
+    """Add `kwh` (+ `pct` x current load) to the given hours of every day in [start, start + n_days).
+    Returns (df, injected_mask)."""
     df = feat_df.copy()
     ts = pd.to_datetime(df[C.TIMESTAMP])
     t0 = pd.Timestamp(start)
     mask = (ts >= t0) & (ts < t0 + pd.Timedelta(days=n_days)) & ts.dt.hour.isin(hours)
     if only_nonworkday:
         mask &= ~df[C.IS_WORKDAY].astype(bool)
-    df.loc[mask, C.ENERGY] = df.loc[mask, C.ENERGY] + kwh
+    if only_workday:
+        mask &= df[C.IS_WORKDAY].astype(bool)
+    mask &= df[C.ENERGY].notna()
+    df.loc[mask, C.ENERGY] = df.loc[mask, C.ENERGY] * (1 + pct) + kwh
     return df, mask
 
 
@@ -152,32 +159,9 @@ def reference_disagreement(pred_df: pd.DataFrame, ref: pd.Series) -> dict:
 
 # ── CLI ─────────────────────────────────────────────────────────────────────────────────────
 def _load_canonical(path: str) -> pd.DataFrame:
-    try:
-        from src.data.loader import load_dataset  # type: ignore
-    except ImportError:
-        load_dataset = None
-    if load_dataset is not None:
-        df = load_dataset(path)
-        try:
-            from src.data.preprocessing import preprocess  # type: ignore
-            df = preprocess(df)
-            if isinstance(df, tuple):
-                df = df[0]
-        except ImportError:
-            pass
-        return df
-    # DEV-ONLY fallback until src.data.loader is merged: positional reader for the known 2025 layout.
-    print("WARNING: src.data.loader not available — using dev-only positional reader (2025 layout)")
-    r = pd.read_excel(path, header=9)
-    cols = list(r.columns)
-    return pd.DataFrame({
-        C.TIMESTAMP: pd.to_datetime(r[cols[0]].astype(str) + " " + r[cols[1]].astype(str)),
-        C.ENERGY: r[cols[2]].astype(float), C.TEMP: r[cols[5]].astype(float),
-        C.OCCUPANCY: r[cols[6]].astype(float),
-        C.IS_WORKDAY: r[cols[3]].map(C.normalize_label).isin(C.WORKDAY_VALUES),
-        C.IS_WORK_HOUR: r[cols[4]].map(C.normalize_label).isin(C.WORK_HOUR_VALUES),
-        C.IS_IMPUTED: False,
-    })
+    from src.data.loader import load_dataset
+    from src.data.preprocessing import preprocess
+    return preprocess(load_dataset(path))
 
 
 def default_scenarios(feat_df: pd.DataFrame) -> list[dict]:
@@ -192,6 +176,11 @@ def default_scenarios(feat_df: pd.DataFrame) -> list[dict]:
     if 56 < span:
         sc.append(dict(start=(t0 + pd.Timedelta(days=int(0.3 * span))).date(), n_days=56, kwh=40.0,
                        hours=tuple(range(24)), only_nonworkday=True))
+    work = tuple(range(C.WORK_START_HOUR, C.WORK_END_HOUR))
+    for frac, days in [(0.10, 28), (0.45, 28), (0.80, 21), (0.60, 42)]:
+        if days < span:
+            sc.append(dict(start=(t0 + pd.Timedelta(days=int(frac * span))).date(), n_days=days, pct=0.25,
+                           hours=work, only_workday=True))
     sc.append(dict(start=t0.date(), n_days=span + 1, kwh=40.0))  # every night, whole period (worst case)
     return sc
 

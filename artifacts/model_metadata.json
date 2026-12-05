@@ -1,0 +1,225 @@
+{
+  "n_rows": 8760,
+  "n_train": 8746,
+  "robust": [
+    {
+      "round": 1,
+      "kept": 8730,
+      "dropped": 30,
+      "changed": 30,
+      "groups": {
+        "axşam|True": {
+          "n": 1200,
+          "median": -0.396,
+          "mad": 4.823,
+          "dropped": 21
+        },
+        "gecə|True": {
+          "n": 1440,
+          "median": 0.016,
+          "mad": 4.119,
+          "dropped": 4
+        },
+        "iş saatları|True": {
+          "n": 2400,
+          "median": 1.297,
+          "mad": 69.851,
+          "dropped": 1
+        },
+        "qeyri-iş günü|False": {
+          "n": 3000,
+          "median": 0.053,
+          "mad": 3.637,
+          "dropped": 1
+        },
+        "səhər tezdən|True": {
+          "n": 720,
+          "median": 0.082,
+          "mad": 4.146,
+          "dropped": 3
+        }
+      }
+    },
+    {
+      "round": 2,
+      "kept": 8728,
+      "dropped": 32,
+      "changed": 18,
+      "groups": {
+        "axşam|True": {
+          "n": 1200,
+          "median": -0.189,
+          "mad": 4.767,
+          "dropped": 25
+        },
+        "gecə|True": {
+          "n": 1440,
+          "median": 0.124,
+          "mad": 4.241,
+          "dropped": 3
+        },
+        "iş saatları|True": {
+          "n": 2400,
+          "median": 0.361,
+          "mad": 69.917,
+          "dropped": 1
+        },
+        "qeyri-iş günü|False": {
+          "n": 3000,
+          "median": 0.048,
+          "mad": 3.635,
+          "dropped": 0
+        },
+        "səhər tezdən|True": {
+          "n": 720,
+          "median": 0.256,
+          "mad": 4.133,
+          "dropped": 3
+        }
+      }
+    },
+    {
+      "round": 3,
+      "kept": 8746,
+      "dropped": 14,
+      "changed": 18,
+      "groups": {
+        "axşam|True": {
+          "n": 1200,
+          "median": -0.226,
+          "mad": 4.986,
+          "dropped": 7
+        },
+        "gecə|True": {
+          "n": 1440,
+          "median": 0.064,
+          "mad": 4.097,
+          "dropped": 3
+        },
+        "iş saatları|True": {
+          "n": 2400,
+          "median": 0.322,
+          "mad": 70.86,
+          "dropped": 1
+        },
+        "qeyri-iş günü|False": {
+          "n": 3000,
+          "median": 0.116,
+          "mad": 3.639,
+          "dropped": 0
+        },
+        "səhər tezdən|True": {
+          "n": 720,
+          "median": 0.119,
+          "mad": 4.145,
+          "dropped": 3
+        }
+      }
+    }
+  ],
+  "data_hash": "3fe4274d1dbe8816",
+  "period_start": "2025-01-01 00:00:00",
+  "period_end": "2025-12-31 23:00:00",
+  "fit_seconds": 7.45,
+  "metrics": {
+    "in_sample": {
+      "n": 8760,
+      "mae": 11.032,
+      "rmse": 23.894,
+      "cv_rmse_pct": 17.444,
+      "nmbe_pct": 1.224
+    },
+    "cv_month": {
+      "n": 8760,
+      "mae": 17.068,
+      "rmse": 35.932,
+      "cv_rmse_pct": 26.232,
+      "nmbe_pct": 2.363
+    },
+    "cv_month_clean": {
+      "n": 8746,
+      "mae": 17.043,
+      "rmse": 35.814,
+      "cv_rmse_pct": 26.156,
+      "nmbe_pct": 2.339
+    },
+    "coverage_q85_clean": 0.757
+  },
+  "feature_cols": [
+    "hour",
+    "dow",
+    "is_weekend",
+    "is_workday",
+    "is_work_hour",
+    "is_holiday_weekday",
+    "hours_since_work_start",
+    "prev_day_workday",
+    "day_part",
+    "cdh",
+    "hdh",
+    "temp_c",
+    "temp_lag1",
+    "temp_lag2",
+    "temp_lag3",
+    "temp_roll3",
+    "temp_roll24",
+    "temp_day_mean_sofar",
+    "temp_day_max_sofar",
+    "occupancy",
+    "occ_ratio",
+    "occupied",
+    "occupancy_missing"
+  ],
+  "categories": {
+    "day_part": [
+      "gecə",
+      "səhər tezdən",
+      "iş saatları",
+      "axşam",
+      "bütün gün",
+      "qeyri-iş günü"
+    ]
+  },
+  "config": {
+    "n_estimators": 300,
+    "learning_rate": 0.05,
+    "num_leaves": 31,
+    "min_child_samples": 60,
+    "subsample": 0.8,
+    "subsample_freq": 1,
+    "colsample_bytree": 0.9,
+    "reg_lambda": 1.0,
+    "seed": 42,
+    "n_jobs": 4,
+    "exclude_features": [
+      "timestamp",
+      "energy_kwh",
+      "is_imputed",
+      "month",
+      "day_of_year",
+      "doy",
+      "week",
+      "weekofyear",
+      "week_of_year",
+      "date",
+      "year",
+      "day",
+      "dom",
+      "day_of_month",
+      "quarter"
+    ],
+    "robust_rounds": 3,
+    "mad_k": 3.0,
+    "mad_k_neg": 5.0,
+    "oof_folds": 6,
+    "min_mad_kwh": 1.0,
+    "imputed_weight": 0.0,
+    "max_drop_frac": 0.35,
+    "group_cols": [
+      "day_part",
+      "is_workday"
+    ],
+    "quantile_baseline": 0.5,
+    "quantile_upper": 0.85
+  }
+}
