@@ -59,7 +59,7 @@ def main(argv=None) -> int:
         return 1
 
     report = render_report(res.summary, res.findings, res.timings,
-                           warnings=res.validation.warnings + res.warnings, tariff_source=cfg.tariff_source)
+                           warnings=res.warnings, tariff_source=cfg.tariff_source)
     print(report)
     print(f"\nModel: {res.model_source}")
     for p in res.outputs:

@@ -145,6 +145,11 @@ def test_summary_annualises_and_prices():
     assert s["savings_azn_year"] is not None
     assert build_summary(hourly, f, None)["savings_azn_year"] is None
     assert "İllik qənaət" in render_report(s, f)
+    assert s["annualisation_uncertain"] is True  # factor 5 > 3
+    assert "qeyri-müəyyən" in render_report(s, f)
+    full = pd.DataFrame({C.TIMESTAMP: pd.date_range("2025-01-01", periods=8760, freq="h"), C.ENERGY: 1.0})
+    assert build_summary(full, f, 0.1)["annualisation_uncertain"] is False
+    assert build_summary(hourly, f, 0.1, annualisation_warn_factor=6)["annualisation_uncertain"] is False
 
 
 # ── orchestrator / CLI ──────────────────────────────────────────────────────────────────────
@@ -161,6 +166,15 @@ def test_run_end_to_end_with_stub_anomaly(tmp_path, stub_anomaly):
     out = pd.read_excel(tmp_path / "out.xlsx")
     assert list(out.columns) == C.EXPORT_COLUMNS and len(out) == 25
     assert (tmp_path / "out.csv").exists()
+
+
+def test_run_surfaces_validation_and_annualisation_warnings(tmp_path, stub_anomaly):
+    res = orchestrator.run(small_csv(tmp_path, days=30), None, PipelineConfig())
+    # validation warnings (incl. loader notes) are part of res.warnings, prefixed "data:"
+    assert [w for w in res.warnings if w.startswith("data: ")] == [f"data: {w}" for w in res.validation.warnings]
+    assert res.summary["annualisation_uncertain"] is True
+    assert any("uncertain extrapolation" in w for w in res.warnings)
+    assert res.summary["n_warnings"] == len(res.warnings)
 
 
 def test_run_no_refit_uses_artifacts(tmp_path, stub_anomaly):
@@ -212,3 +226,20 @@ def test_cli_success(tmp_path, stub_anomaly, capsys):
     assert len(pd.read_excel(out)) == 10
     assert (tmp_path / "h.csv").exists()
     assert "Ümumi icra müddəti" in capsys.readouterr().out
+
+
+REAL_FILE = ROOT / "data" / "raw" / "Dataset_2025_ENERGY_AI_HACKATHON_v2.xlsx"
+
+
+@pytest.mark.skipif(not REAL_FILE.exists(), reason="real dataset not present")
+def test_cli_subprocess_smoke_real_file(tmp_path):
+    """The exact hackathon-day command, as a separate process, on the real 2025 file."""
+    import subprocess
+    out = tmp_path / "findings.xlsx"
+    proc = subprocess.run([sys.executable, str(ROOT / "run_pipeline.py"), "-q", "--input", str(REAL_FILE),
+                           "--output", str(out)], cwd=tmp_path, capture_output=True, text=True, timeout=180)
+    assert proc.returncode == 0, proc.stderr[-2000:]
+    assert out.exists() and out.with_suffix(".csv").exists()
+    df = pd.read_excel(out)
+    assert list(df.columns) == C.EXPORT_COLUMNS and len(df) <= C.MAX_FINDINGS
+    assert "Ümumi icra müddəti" in proc.stdout

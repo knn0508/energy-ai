@@ -46,7 +46,8 @@ class PipelineResult:
     timings: dict = field(default_factory=dict)
     outputs: list = field(default_factory=list)   # written files
     model_source: str = ""                        # "fit-on-arrival" | "artifacts (fallback …)"
-    warnings: list = field(default_factory=list)  # pipeline-level warnings (in addition to validation)
+    warnings: list = field(default_factory=list)  # all user-facing warnings: validation (incl. loader
+                                                  # notes) first, then pipeline-level ones
 
 
 @contextmanager
@@ -155,8 +156,12 @@ def run(input_path, output_path=None, config=None, hourly_out=None) -> PipelineR
     with _timed(timings, "findings"):
         findings = _findings(pred, cfg, warnings)
     with _timed(timings, "summary"):
-        summary = build_summary(pred, findings, cfg.tariff_azn_per_kwh)
+        summary = build_summary(pred, findings, cfg.tariff_azn_per_kwh, cfg.annualisation_warn_factor)
         summary["model_source"] = model_source
+    if summary["annualisation_uncertain"]:
+        warnings.append(f"Input covers {summary['measured_hours']} measured hours (~{100 / summary['annualisation_factor']:.0f} % "
+                        f"of a year): yearly savings = waste × {summary['annualisation_factor']:.2f} is an uncertain "
+                        "extrapolation (unmeasured seasons)")
     outputs: list[Path] = []
     if output_path is not None or hourly_out is not None:
         with _timed(timings, "export"):
@@ -166,7 +171,9 @@ def run(input_path, output_path=None, config=None, hourly_out=None) -> PipelineR
                 from src.pipeline.exporter import export_hourly_csv
                 outputs.append(export_hourly_csv(pred, hourly_out))
     timings["total"] = round(time.perf_counter() - t_all, 3)
-    for w in warnings:
+    all_warnings = [f"data: {w}" for w in report.warnings] + warnings
+    for w in all_warnings:
         log.warning(w)
+    summary["n_warnings"] = len(all_warnings)
     return PipelineResult(hourly=pred, findings=findings, summary=summary, validation=report,
-                          timings=timings, outputs=outputs, model_source=model_source, warnings=warnings)
+                          timings=timings, outputs=outputs, model_source=model_source, warnings=all_warnings)

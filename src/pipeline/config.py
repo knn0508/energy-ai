@@ -48,6 +48,9 @@ class PipelineConfig:
     # Money
     tariff_azn_per_kwh: float | None = TARIFF_AZN_PER_KWH
     tariff_source: str = TARIFF_SOURCE
+    # Savings: above this annualisation factor (8760 / measured hours) the yearly extrapolation
+    # is flagged as uncertain (e.g. a 1-month file → ×12 from one season).
+    annualisation_warn_factor: float = 3.0
 
     def __post_init__(self) -> None:
         if not 1 <= int(self.max_rows) <= C.MAX_FINDINGS:
