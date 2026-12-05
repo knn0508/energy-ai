@@ -41,7 +41,7 @@ Konfiqurasiya nümunəsi (`config.json`):
 
 ### 1. Əmrlər / Commands
 ```bash
-source .venv/bin/activate
+python -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt   # təzə klon / fresh clone
 python -m pytest -q                                              # ölçülüb 28–49 s; hamısı keçməlidir / all must pass
 python run_pipeline.py --input <yeni_fayl.xlsx|csv> --output findings.xlsx --report summary.md
 streamlit run app.py
