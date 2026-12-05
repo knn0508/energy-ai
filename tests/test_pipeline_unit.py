@@ -146,6 +146,15 @@ def test_summary_annualises_and_prices():
     assert build_summary(hourly, f, None)["savings_azn_year"] is None
     assert "İllik qənaət" in render_report(s, f)
     assert s["annualisation_uncertain"] is True  # factor 5 > 3
+    # confident-only keys: no confidence column → nothing counts as confident; existing keys unchanged
+    assert s["waste_kwh_confident"] == 0 and s["n_findings_confident"] == 0
+    fc = f.assign(confidence=["Yüksək", "aşağı"])  # 100 kWh confident, 110 kWh low
+    sc = build_summary(hourly, fc, tariff_azn_per_kwh=0.1)
+    assert sc["waste_kwh"] == 210 and sc["savings_kwh_year"] == 1050
+    assert sc["waste_kwh_confident"] == 100 and sc["n_findings_confident"] == 1
+    assert sc["savings_kwh_year_confident"] == 500 and sc["savings_azn_year_confident"] == 50
+    assert build_summary(hourly, fc, None)["savings_azn_year_confident"] is None
+    assert "yalnız etibarlı" in render_report(sc, fc)
     assert "qeyri-müəyyən" in render_report(s, f)
     full = pd.DataFrame({C.TIMESTAMP: pd.date_range("2025-01-01", periods=8760, freq="h"), C.ENERGY: 1.0})
     assert build_summary(full, f, 0.1)["annualisation_uncertain"] is False

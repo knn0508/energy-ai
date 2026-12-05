@@ -24,18 +24,36 @@ def _period_hours(hourly: pd.DataFrame) -> float:
 
 
 ANNUALISATION_WARN_FACTOR = 3.0
+# Findings whose `confidence` is one of these count toward the *_confident summary keys.
+CONFIDENT_LEVELS = ("yüksək", "orta")
+
+
+def _positive_kwh(findings: pd.DataFrame | None, confident_only: bool = False) -> float:
+    if findings is None or not len(findings):
+        return 0.0
+    kwh = pd.to_numeric(findings["excess_kwh"], errors="coerce").clip(lower=0)
+    if confident_only:
+        conf = findings["confidence"] if "confidence" in findings else pd.Series(pd.NA, index=findings.index)
+        kwh = kwh[conf.astype("string").str.strip().str.lower().isin(CONFIDENT_LEVELS).fillna(False).to_numpy()]
+    return float(kwh.sum())
 
 
 def build_summary(hourly: pd.DataFrame, findings: pd.DataFrame, tariff_azn_per_kwh: float | None,
                   annualisation_warn_factor: float = ANNUALISATION_WARN_FACTOR) -> dict:
     ts = pd.to_datetime(hourly[C.TIMESTAMP])
     total = float(pd.to_numeric(hourly[C.ENERGY], errors="coerce").sum())
-    waste = float(pd.to_numeric(findings["excess_kwh"], errors="coerce").clip(lower=0).sum()) \
-        if findings is not None and len(findings) else 0.0
+    waste = _positive_kwh(findings)
+    waste_conf = _positive_kwh(findings, confident_only=True)
     hours = _period_hours(hourly)
     annual_factor = HOURS_PER_YEAR / hours if hours else np.nan
     sav_kwh = waste * annual_factor
     sav_azn = sav_kwh * tariff_azn_per_kwh if tariff_azn_per_kwh else None
+    sav_kwh_conf = waste_conf * annual_factor
+    sav_azn_conf = sav_kwh_conf * tariff_azn_per_kwh if tariff_azn_per_kwh else None
+    n_conf = 0
+    if findings is not None and len(findings) and "confidence" in findings:
+        n_conf = int(findings["confidence"].astype("string").str.strip().str.lower()
+                     .isin(CONFIDENT_LEVELS).fillna(False).sum())
     return {
         "total_kwh": round(total, 1),
         "waste_kwh": round(waste, 1),
@@ -46,6 +64,12 @@ def build_summary(hourly: pd.DataFrame, findings: pd.DataFrame, tariff_azn_per_k
         "period_start": ts.min().strftime(C.EXPORT_DATETIME_FMT),
         "period_end": ts.max().strftime(C.EXPORT_DATETIME_FMT),
         # extras (not in the contract's required keys)
+        # same, counting only findings with confidence in CONFIDENT_LEVELS (low-confidence rule rows excluded)
+        "waste_kwh_confident": round(waste_conf, 1),
+        "waste_pct_confident": round(100.0 * waste_conf / total, 2) if total > 0 else 0.0,
+        "n_findings_confident": n_conf,
+        "savings_kwh_year_confident": round(float(sav_kwh_conf), 0),
+        "savings_azn_year_confident": None if sav_azn_conf is None else round(float(sav_azn_conf), 0),
         "measured_hours": int(hours),
         "annualisation_factor": round(float(annual_factor), 4),
         # True when the file covers < 1/warn_factor of a year: the ×factor extrapolation assumes the
@@ -75,12 +99,16 @@ def render_report(summary: dict, findings: pd.DataFrame, timings: dict | None = 
                   warnings: list[str] | None = None, tariff_source: str = "", top_n: int = 5) -> str:
     s = summary
     azn = "—" if s["savings_azn_year"] is None else f"{s['savings_azn_year']:,.0f} AZN"
+    azn_c = "—" if s.get("savings_azn_year_confident") is None else f"{s['savings_azn_year_confident']:,.0f} AZN"
     out = [
         "# Enerji israfı — xülasə",
         f"Dövr: {s['period_start']} → {s['period_end']}",
         f"Ümumi istehlak: {s['total_kwh']:,.0f} kVt·saat",
         f"Tapılan israf: {s['waste_kwh']:,.0f} kVt·saat ({s['waste_pct']:.1f} %), {s['n_findings']} tapıntı",
         f"İllik qənaət potensialı: {s['savings_kwh_year']:,.0f} kVt·saat ≈ {azn}",
+        f"  yalnız etibarlı tapıntılar ({'/'.join(CONFIDENT_LEVELS)}, {s['n_findings_confident']} sətir): "
+        f"israf {s['waste_kwh_confident']:,.0f} kVt·saat ({s['waste_pct_confident']:.1f} %), "
+        f"illik {s['savings_kwh_year_confident']:,.0f} kVt·saat ≈ {azn_c}",
         "",
         "## Fərziyyələr",
         *[f"- {a}" for a in assumptions_text(s, tariff_source)],
