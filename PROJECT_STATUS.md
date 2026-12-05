@@ -26,3 +26,4 @@ Live per-agent status: `status.sh` (or the `monitor` tmux window). This file hol
 | 2026-12-06 00:30 | agent/features (b65e5ab) similar-day trimming n_pass=3 | orchestrator | 45 passed in 6.20s; 2025 blocks 0.93–1.12× EDA; synth majority block 99.5% |
 | 2026-12-06 00:40 | agent/data (2a40747) loader robustness + clean_days for qa | orchestrator | 60 passed in 7.90s; false-positive checks OK |
 | 2026-12-06 00:55 | agent/ml (48ccafd) robust q50/q85 baseline | orchestrator | 72 passed in 66.61s (0:01:06); LOMO clean CV(RMSE) 13.8% NMBE -1.1%; 2025 blocks 0.90–1.15× EDA (signed) |
+| 2026-12-06 01:10 | agent/ml (7a8e468) speed, q_upper 0.88, short-file guard | orchestrator | 75 passed, 1 skipped in 20.52s; 2025 blocks 0.96–1.20× EDA (Aug–Sep 1.20 — watch) |

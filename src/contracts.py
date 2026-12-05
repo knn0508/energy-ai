@@ -82,7 +82,7 @@ UPPER = "upper_kwh"         # q = 0.85
 EXCESS = "excess_kwh"       # max(0, energy - baseline)
 ANOMALY_FLAG = "anomaly_flag"
 QUANTILE_BASELINE = 0.50
-QUANTILE_UPPER = 0.85
+QUANTILE_UPPER = 0.85  # nominal; ml fits 0.88 so EMPIRICAL out-of-sample coverage ≈ 85 % (model_performance.md)
 
 # ── Findings (internal)
 FINDING_FIELDS = [
