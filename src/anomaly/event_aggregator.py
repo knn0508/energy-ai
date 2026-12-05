@@ -40,6 +40,46 @@ def _max_gap(cfg: dict, dp: str) -> pd.Timedelta:
     return pd.Timedelta(days=float(g.get(dp, g["default"])))
 
 
+def _trim(seq: pd.DataFrame, r: list[int]) -> list[int]:
+    while r and not seq.iloc[r[-1]]["hi"]:
+        r = r[:-1]
+    while r and not seq.iloc[r[0]]["hi"]:
+        r = r[1:]
+    return r
+
+
+def _cp_split(seq: pd.DataFrame, r: list[int], cfg: dict) -> list[list[int]]:
+    """Split a run at a sharp level step (two different problems back to back).
+
+    Best single split by t-statistic of the mean difference; accepted only when t ≥ cp_min_t AND
+    the step is large relative to the higher level (≥ cp_min_rel_step), so a gradual ramp inside
+    one problem is not cut. Recursive; pieces are re-trimmed to strongly elevated ends.
+    """
+    n = len(r)
+    m = cfg["cp_min_segments"]
+    if n < 2 * m:
+        return [r]
+    x = seq.iloc[r]["resid_mean"].to_numpy(float)
+    sig = float(np.nanmedian(seq.iloc[r]["sigma"]))
+    best, k_best = 0.0, None
+    for k in range(m, n - m + 1):
+        a, b = x[:k], x[k:]
+        t = abs(a.mean() - b.mean()) / (sig * np.sqrt(1 / len(a) + 1 / len(b)))
+        if t > best:
+            best, k_best = t, k
+    if k_best is None or best < cfg["cp_min_t"]:
+        return [r]
+    a, b = x[:k_best].mean(), x[k_best:].mean()
+    if abs(a - b) / max(abs(a), abs(b), 1e-9) < cfg["cp_min_rel_step"]:
+        return [r]
+    out = []
+    for piece in (r[:k_best], r[k_best:]):
+        piece = _trim(seq, piece)
+        if piece:
+            out.extend(_cp_split(seq, piece, cfg))
+    return out
+
+
 def _runs(seq: pd.DataFrame, cfg: dict) -> list[list[int]]:
     """Row positions of candidate runs in one (source, day part) sequence, already trimmed."""
     runs, cur, bridged, last_end = [], [], [], None
@@ -47,13 +87,9 @@ def _runs(seq: pd.DataFrame, cfg: dict) -> list[list[int]]:
 
     def close():
         nonlocal cur, bridged
-        r = cur
-        while r and not seq.iloc[r[-1]]["hi"]:
-            r = r[:-1]
-        while r and not seq.iloc[r[0]]["hi"]:
-            r = r[1:]
+        r = _trim(seq, cur)
         if r:
-            runs.append(r)
+            runs.extend(_cp_split(seq, r, cfg))
         cur, bridged = [], []
 
     for i in range(len(seq)):
@@ -125,6 +161,13 @@ def _overlap(a: Event, b: Event) -> float:
     return 1.0 if short <= 0 else inter / short
 
 
+def _jaccard(a: Event, b: Event) -> float:
+    """Intersection / union of the two windows (similar windows, not one inside a much longer one)."""
+    inter = (min(a.end, b.end) - max(a.start, b.start)).total_seconds()
+    union = (max(a.end, b.end) - min(a.start, b.start)).total_seconds()
+    return 0.0 if inter < 0 or union <= 0 else inter / union
+
+
 def _combine(evs: list[Event], day_part: str) -> Event:
     return Event(day_part=day_part, source="+".join(sorted({e.source for e in evs})),
                  segs=sorted({s for e in evs for s in e.segs}),
@@ -150,7 +193,7 @@ def merge_all_day(events: list[Event], cfg: dict) -> list[Event]:
 
     for i in range(n):
         for j in range(i + 1, n):
-            if model[i].day_part != model[j].day_part and _overlap(model[i], model[j]) >= cfg["allday_min_overlap"]:
+            if model[i].day_part != model[j].day_part and _jaccard(model[i], model[j]) >= cfg["allday_min_overlap"]:
                 parent[find(i)] = find(j)
     groups: dict[int, list[Event]] = {}
     for i in range(n):
@@ -165,9 +208,12 @@ def merge_all_day(events: list[Event], cfg: dict) -> list[Event]:
 
 
 def dedupe(events: list[Event]) -> list[Event]:
-    """Same day part + overlapping ≥ 50 % → keep only the larger-kWh event (no double counting)."""
+    """Same day part + overlapping ≥ 50 % → keep one event (no double counting).
+
+    Model events win over rule events (calibrated counterfactual, tight window), then larger kWh.
+    """
     kept: list[Event] = []
-    for e in sorted(events, key=lambda e: -e.kwh):
+    for e in sorted(events, key=lambda e: (e.source != "model", -e.kwh)):
         if any(k.day_part == e.day_part and _overlap(k, e) >= 0.5 for k in kept):
             continue
         kept.append(e)
