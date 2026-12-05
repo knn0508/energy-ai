@@ -1,0 +1,110 @@
+"""Pure data helpers for the dashboard (no Streamlit imports — unit-testable).
+
+Input is always a `PipelineResult` (DATA_CONTRACTS §7) or its parts; nothing here touches model
+or anomaly internals.
+"""
+from __future__ import annotations
+
+import hashlib
+import tempfile
+from pathlib import Path
+
+import pandas as pd
+
+from src import contracts as C
+from src.pipeline.exporter import export_findings, to_official_table
+
+UPLOAD_SUFFIXES = (".xlsx", ".xlsm", ".xls", ".csv")
+
+
+def file_digest(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def ranked_findings(findings: pd.DataFrame, max_rows: int = C.MAX_FINDINGS) -> pd.DataFrame:
+    """Findings in the exact row order of the official table (evidence required, kWh desc, ≤ max_rows)."""
+    if findings is None or findings.empty:
+        return pd.DataFrame(columns=C.FINDING_FIELDS)
+    f = findings.copy()
+    f["excess_kwh"] = pd.to_numeric(f["excess_kwh"], errors="coerce")
+    f = f[f["evidence"].fillna("").astype(str).str.strip() != ""]
+    f = f.sort_values("excess_kwh", ascending=False, kind="stable").head(min(max_rows, C.MAX_FINDINGS))
+    return f.reset_index(drop=True)
+
+
+def official_table(findings: pd.DataFrame) -> pd.DataFrame:
+    """Official export table (exact EXPORT_COLUMNS), same row order as `ranked_findings`."""
+    return to_official_table(ranked_findings(findings))
+
+
+def export_bytes(findings: pd.DataFrame, kind: str) -> bytes:
+    """Bytes of the official export produced by the pipeline exporter. kind ∈ {'xlsx', 'csv'}."""
+    if kind not in ("xlsx", "csv"):
+        raise ValueError(f"unsupported export kind: {kind}")
+    with tempfile.TemporaryDirectory() as d:
+        out = Path(d) / f"findings.{kind}"
+        export_findings(findings, out, also_csv=False)
+        return out.read_bytes()
+
+
+def heatmap_matrix(hourly: pd.DataFrame, only_flagged: bool = True) -> pd.DataFrame:
+    """date × hour (0–23) matrix of excess kWh. With `only_flagged`, hours not flagged as anomalous
+    (energy ≤ q85 band) count as 0, so only real waste stands out. Unmeasured hours stay NaN."""
+    h = hourly[[C.TIMESTAMP, C.ENERGY, C.EXCESS] + ([C.ANOMALY_FLAG] if C.ANOMALY_FLAG in hourly else [])].copy()
+    ts = pd.to_datetime(h[C.TIMESTAMP])
+    val = pd.to_numeric(h[C.EXCESS], errors="coerce").clip(lower=0)
+    if only_flagged and C.ANOMALY_FLAG in h:
+        val = val.where(h[C.ANOMALY_FLAG].fillna(False).astype(bool), 0.0)
+    val = val.where(h[C.ENERGY].notna())
+    m = pd.DataFrame({"date": ts.dt.date, "hour": ts.dt.hour, "v": val}) \
+        .groupby(["date", "hour"])["v"].sum(min_count=1).unstack("hour")
+    return m.reindex(columns=range(24))
+
+
+def waste_by(findings: pd.DataFrame, col: str) -> pd.Series:
+    """Σ positive finding kWh grouped by `col` ('category' or 'day_part'), largest first
+    (day parts in the official order)."""
+    if findings is None or findings.empty or col not in findings:
+        return pd.Series(dtype=float)
+    kwh = pd.to_numeric(findings["excess_kwh"], errors="coerce").clip(lower=0)
+    s = kwh.groupby(findings[col].fillna("—").astype(str)).sum()
+    if col == "day_part":
+        order = [d for d in C.DAY_PARTS if d in s.index] + [d for d in s.index if d not in C.DAY_PARTS]
+        return s.reindex(order)
+    return s.sort_values(ascending=False)
+
+
+def finding_window(finding: pd.Series | dict, pad_frac: float = 0.25,
+                   min_pad: pd.Timedelta = pd.Timedelta(hours=12)) -> tuple[pd.Timestamp, pd.Timestamp]:
+    """Zoom range for a finding: its [start, end] padded on both sides."""
+    start, end = pd.Timestamp(finding["start_time"]), pd.Timestamp(finding["end_time"])
+    pad = max((end - start) * pad_frac, min_pad)
+    return start - pad, end + pad
+
+
+def flagged_hours(hourly: pd.DataFrame) -> pd.DataFrame:
+    """Rows flagged as anomalous (energy > q85 band), for highlighting on the time series."""
+    if C.ANOMALY_FLAG not in hourly:
+        return hourly.iloc[0:0]
+    return hourly[hourly[C.ANOMALY_FLAG].fillna(False).astype(bool)]
+
+
+def fmt_num(x, digits: int = 0) -> str:
+    """Azerbaijani-style number: space thousands separator, comma decimals; '—' for missing."""
+    if x is None or (isinstance(x, float) and pd.isna(x)):
+        return "—"
+    s = f"{float(x):,.{digits}f}"
+    return s.replace(",", " ").replace(".", ",")
+
+
+def merged_warnings(pipeline_warnings, validation_warnings) -> list[str]:
+    """Pipeline + validation warnings without duplicates. The pipeline may already carry
+    validation/loader notes with a 'data:' prefix; those are not repeated."""
+    out: list[str] = []
+    seen: set[str] = set()
+    for w in list(pipeline_warnings or []) + list(validation_warnings or []):
+        key = str(w).removeprefix("data:").strip()
+        if key and key not in seen:
+            seen.add(key)
+            out.append(str(w))
+    return out
