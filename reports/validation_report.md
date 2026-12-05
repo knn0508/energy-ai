@@ -1,8 +1,7 @@
 # Validation report (owner: qa)
 
 All numbers below come from commands run on branch `agent/qa` (main merged 2026-12-06, after
-`merge: agent/dashboard`). Re-run the commands to reproduce. **Anomaly stage not merged yet** →
-the pipeline produces 0 findings, so jury-style scores are not yet meaningful (§3).
+`merge: agent/dashboard`; §3 after anomaly v1). Re-run the commands to reproduce. 
 
 ## 1. Synthetic-injection harness
 `scripts/synth/inject.py` adds known waste to the raw 2025 xlsx, editing only the energy cells
@@ -44,8 +43,29 @@ python -m scripts.synth.score --findings findings.xlsx --truth artifacts/synth/s
 python -m scripts.synth.evaluate --input data/raw/Dataset_2025_ENERGY_AI_HACKATHON_v2.xlsx \
     --clean-days reports/clean_days_2025.json --known reports/eda_numbers.json --out-dir artifacts/synth
 ```
-Result now: pipeline ran in 6.97 s, **0 findings** (warning: "Anomaly stage … not available"),
-recall 0/7. Will be re-run as soon as `src.anomaly.generate_findings` is on main.
+Run on main after `merge: agent/anomaly` (anomaly v1). Combined file: 17.1 s, 14 findings.
+Recall 4/7, kWh bonus 4/7, row precision 0.571 (3 FP rows, 7 rows on known real 2025 waste).
+
+Per scenario (`--mode each`, one event per file, day resolution):
+
+| event | detected | kWh err | row | failure |
+|---|---|---|---|---|
+| workday_block | yes | −1 % | 02-10..02-28 iş saatları | – |
+| night_plateau | yes | −16 % | 05-12..05-22 gecə | – |
+| early_start | yes | +2 % | 11-21..12-12 səhər tezdən (22 d vs 12 d true) | passes, near 2× limit |
+| evening_late_stop | yes | +2 % | 10-06..10-17 axşam | – (also 1 FP: 03-01..11-30 qeyri-iş günü) |
+| weekend_hvac | **no** | – | 03-01..11-30 qeyri-iş günü, 21 842 kWh | too long: 275 d vs 23 d |
+| holiday_as_workday | **no** | – | 03-01..11-30 qeyri-iş günü, 23 143 kWh | too long: 275 d vs 3 d |
+| heating_while_hot | **no** | – | 06-23..07-24 bütün gün, 30 522 kWh | too long: 32 d vs 7 d; merged with the real 06-23..07-16 work-hour waste |
+
+Root cause of all 3 misses: the anomaly stage merges over long gaps. Non-workday excess becomes one
+season-long row, and an all-day event merges with the neighbouring real work-hour block. That row also
+changes the day-part of the largest real 2025 waste (06-23..07-16, iş saatları) to "bütün gün".
+
+```
+python -m scripts.synth.evaluate --mode each --input data/raw/Dataset_2025_ENERGY_AI_HACKATHON_v2.xlsx \
+    --clean-days reports/clean_days_2025.json --known reports/eda_numbers.json --out-dir artifacts/synth_each
+```
 
 ## 4. Baseline-level kWh recovery (independent of the anomaly stage)
 recovered = Σ excess_kwh(injected run) − Σ excess_kwh(original run) over each event's injected hours.

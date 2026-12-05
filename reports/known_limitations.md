@@ -19,7 +19,7 @@
   `known_real_waste` using EDA windows — if those windows are wrong, precision is mis-stated.
 
 ## Pipeline (observed)
-- Anomaly stage not merged → no findings at all yet (§3 of validation_report.md).
+- Anomaly v1 merges over long gaps: non-workday waste → one 03-01..11-30 row; an all-day event merged with the Jun–Jul work-hour block (validation_report §3). 3/7 synthetic events lost to the 2× rule.
 - `data:` warning "229 extreme energy spikes (robust z>6.0)" appears on the injected file — the
   injected events themselves trip the validator's spike check (kept, as intended).
 - Multi-week workday block recovered at 83 % only; long sustained waste is partly absorbed by the baseline.
