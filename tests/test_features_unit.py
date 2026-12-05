@@ -279,3 +279,30 @@ def test_similar_day_real_file(canon):
     assert len(d) == int(feat.groupby(feat[C.TIMESTAMP].dt.date)[C.IS_WORKDAY].first().sum())
     assert d["ref_kwh"].notna().all()
     assert 0.9 < d["ratio"].median() < 1.1
+
+
+def test_similar_day_trimming_majority_block():
+    """+25 % block covering ~62 % of the hot workdays: trimming passes recover the excess."""
+    from src.features import similar_day_reference
+    df = _workday_frame(n_days=140)
+    ts = df[C.TIMESTAMP]
+    day = (ts - ts[0]).dt.days.to_numpy()
+    rng = np.random.default_rng(3)
+    hot_days = np.r_[0:28, 84:112]
+    day_temp = np.where(np.isin(np.arange(140), hot_days), 28.0, 10.0) + rng.normal(0, 0.6, 140)
+    df[C.TEMP] = day_temp[day]
+    blk_day = (day < 28) | ((day >= 84) & (day < 91))
+    blk = blk_day & df[C.IS_WORK_HOUR].to_numpy()
+    df.loc[blk, C.ENERGY] *= 1.25
+    true_excess = 0.25 * df.loc[blk, C.ENERGY].sum() / 1.25
+    feat, _ = build_features(df)
+
+    d_ = similar_day_reference(feat, n_pass=1)
+    d0 = d_["date"] - ts[0].normalize()
+    in_blk = (d0.dt.days < 28) | ((d0.dt.days >= 84) & (d0.dt.days < 91))
+    single = d_.loc[in_blk, "excess_kwh"].sum()
+    d = similar_day_reference(feat)  # default n_pass=3
+    assert d.loc[in_blk, "excess_kwh"].sum() == pytest.approx(true_excess, rel=0.05)
+    assert single < 0.8 * true_excess  # without trimming the majority block hides itself
+    clean_hot = ~in_blk & (d["temp_mean"] > 20)
+    assert d.loc[clean_hot, "ratio"].between(0.95, 1.05).all()
