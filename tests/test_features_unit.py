@@ -1,0 +1,146 @@
+"""Unit tests for src.features. Fixture: real 2025 file mapped to canonical names locally
+(the loader is not merged yet; mapping lives only in this test file)."""
+from __future__ import annotations
+
+import time
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from src import contracts as C
+from src.features import ANALYSIS_ONLY_COLS, build_features
+
+RAW = Path(__file__).resolve().parents[1] / "data/raw/Dataset_2025_ENERGY_AI_HACKATHON_v2.xlsx"
+
+
+@pytest.fixture(scope="module")
+def canon() -> pd.DataFrame:
+    if not RAW.exists():
+        pytest.skip("raw 2025 file not available")
+    r = pd.read_excel(RAW, header=9)
+    cols = list(r.columns)  # positional, test-only mapping
+    ts = pd.to_datetime(r[cols[0]].astype(str) + " " + r[cols[1]].astype(str))
+    day = r[cols[3]].map(C.normalize_label)
+    hour = r[cols[4]].map(C.normalize_label)
+    return pd.DataFrame({
+        C.TIMESTAMP: ts,
+        C.ENERGY: r[cols[2]].astype(float),
+        C.TEMP: r[cols[5]].astype(float),
+        C.OCCUPANCY: r[cols[6]].astype(float),
+        C.IS_WORKDAY: day.isin(C.WORKDAY_VALUES),
+        C.IS_WORK_HOUR: hour.isin(C.WORK_HOUR_VALUES),
+        C.IS_IMPUTED: False,
+    })
+
+
+def synth(start="2030-03-01", hours=24 * 10, occ=True) -> pd.DataFrame:
+    ts = pd.date_range(start, periods=hours, freq="h")
+    rng = np.random.default_rng(0)
+    return pd.DataFrame({
+        C.TIMESTAMP: ts,
+        C.ENERGY: rng.uniform(100, 500, hours),
+        C.TEMP: rng.uniform(-5, 35, hours),
+        C.OCCUPANCY: rng.integers(0, 1400, hours).astype(float) if occ else np.nan,
+    })
+
+
+def test_cdh_hdh_math():
+    df = synth(hours=5)
+    df[C.TEMP] = [10.0, 18.0, 25.5, -2.0, 18.1]
+    out, _ = build_features(df)
+    assert np.allclose(out["cdh"], [0, 0, 7.5, 0, 0.1])
+    assert np.allclose(out["hdh"], [8, 0, 0, 20, 0])
+
+
+def test_lags_and_rolls_values():
+    df = synth(hours=30)
+    df[C.TEMP] = np.arange(30, dtype=float)
+    out, _ = build_features(df)
+    assert np.isnan(out["temp_lag1"].iloc[0])
+    assert out["temp_lag1"].iloc[5] == 4 and out["temp_lag3"].iloc[5] == 2
+    assert out["temp_roll3"].iloc[5] == pytest.approx((2 + 3 + 4) / 3)
+    assert out["temp_roll24"].iloc[29] == pytest.approx(np.mean(np.arange(5, 29)))
+    assert out["temp_day_max_sofar"].iloc[5] == 5 and out["temp_day_mean_sofar"].iloc[5] == 2.5
+
+
+def test_lags_respect_gaps():
+    df = synth(hours=10).drop(index=[4]).reset_index(drop=True)  # hour 04:00 missing
+    out, _ = build_features(df)
+    # row for 05:00: its 1-hour lag (04:00) is missing, not the 03:00 value
+    assert np.isnan(out.loc[out[C.TIMESTAMP].dt.hour == 5, "temp_lag1"]).all()
+
+
+def test_no_leakage(canon):
+    df = canon.iloc[: 24 * 40].copy()
+    base, cols = build_features(df)
+    cut = 24 * 20 + 13
+    mod = df.copy()
+    mod.loc[cut:, C.TEMP] += 50
+    mod.loc[cut:, C.OCCUPANCY] += 999
+    mod.loc[cut:, C.ENERGY] *= 10
+    changed, _ = build_features(mod)
+    pd.testing.assert_frame_equal(base.loc[: cut - 1, cols], changed.loc[: cut - 1, cols])
+
+
+def test_target_not_in_features(canon):
+    _, cols = build_features(canon.iloc[:100])
+    assert C.ENERGY not in cols and not set(ANALYSIS_ONLY_COLS) & set(cols)
+
+
+@pytest.mark.parametrize("variant", ["nan", "absent"])
+def test_missing_occupancy(variant):
+    df = synth(occ=False)
+    if variant == "absent":
+        df = df.drop(columns=[C.OCCUPANCY])
+    out, cols = build_features(df)
+    assert out["occupancy_missing"].all()
+    assert out["occ_ratio"].isna().all()
+    assert (out["occupied"] == out[C.IS_WORK_HOUR]).all()
+    assert set(cols) <= set(out.columns)
+
+
+def test_non_2025_short_period_and_fallback_flags():
+    df = synth(start="2031-12-30 20:00", hours=50)  # crosses year end, no day/hour type columns
+    out, cols = build_features(df)
+    assert len(out) == 50
+    assert set(out["month"]) == {12, 1}
+    exp_workday = out[C.TIMESTAMP].dt.day_of_week < 5
+    assert (out[C.IS_WORKDAY] == exp_workday).all()
+    h = out[C.TIMESTAMP].dt.hour
+    assert (out[C.IS_WORK_HOUR] == (exp_workday & (h >= 8) & (h < 18))).all()
+
+
+def test_day_part(canon):
+    out, _ = build_features(canon)
+    assert set(out["day_part"].cat.categories) == set(C.DAY_PARTS)
+    nw = ~out[C.IS_WORKDAY]
+    assert (out.loc[nw, "day_part"] == C.DP_NONWORKDAY).all()
+    wd = out[~nw]
+    assert (wd["day_part"].astype(str) == wd["hour"].map(C.hour_to_day_part)).all()
+    hol = out["is_holiday_weekday"]
+    assert hol.any() and (~out.loc[hol, C.IS_WORKDAY]).all() and (out.loc[hol, "dow"] < 5).all()
+
+
+def test_occupied_on_real_file(canon):
+    out, _ = build_features(canon)
+    # weekend duty staff (2–6 people) must not count as occupied
+    assert not out.loc[~out[C.IS_WORKDAY], "occupied"].any()
+
+
+def test_stable_and_deterministic(canon):
+    a, ca = build_features(canon)
+    b, cb = build_features(canon)
+    assert ca == cb and list(a.columns) == list(b.columns)
+    pd.testing.assert_frame_equal(a, b)
+    a2, ca2 = build_features(synth(occ=False))
+    assert ca2 == ca and list(a2.columns) == list(a.columns)
+    assert list(canon.columns) == list(a.columns[: len(canon.columns)])
+
+
+def test_speed(canon):
+    assert len(canon) == 8760
+    t0 = time.perf_counter()
+    build_features(canon)
+    assert time.perf_counter() - t0 < 1.0
