@@ -188,3 +188,32 @@ def test_heating_while_hot_is_hot():
     g = I.read_grid(RAW)
     add, meta = I.sc_heating_while_hot(g, json.loads(CLEAN.read_text()), __import__("numpy").random.default_rng(0))
     assert g.temp[add > 0].mean() > 25
+
+
+# ─────────────────────────── held-out sets ───────────────────────────
+
+@pytest.mark.parametrize("seed", [1, 2])
+def test_holdout_truth_consistent(seed, tmp_path):
+    from scripts.synth.holdout import GAP_DAYS, make_holdout
+    from src.data.loader import load_dataset
+    t = make_holdout(RAW, CLEAN, tmp_path / "h.xlsx", seed, k=6)
+    assert len(t["events"]) == 6 and {e["day_part"] for e in t["events"]} <= set(C.DAY_PARTS)
+    a, b = load_dataset(RAW), load_dataset(t["output"])
+    diff = (b[C.ENERGY] - a[C.ENERGY]).to_numpy()
+    assert diff.sum() == pytest.approx(t["total_injected_kwh"], abs=1.0)
+    hours = [h for e in t["events"] for h in e["hours"]]
+    assert len(hours) == len(set(hours))
+    spans = sorted((pd.Timestamp(e["start"]).normalize(), pd.Timestamp(e["end"]).normalize()) for e in t["events"])
+    for (s1, e1), (s2, e2) in zip(spans, spans[1:]):
+        assert (s2 - e1).days > GAP_DAYS - 1        # windows well separated
+    # perfect answers score full marks
+    rows = _f(*[_row(e["start"], e["end"], e["day_part"], e["kwh"]) for e in t["events"]])
+    s = score(rows, t)
+    assert s["recall"] == 1.0 and s["n_kwh_bonus"] == 6
+
+
+def test_holdout_differs_by_seed(tmp_path):
+    from scripts.synth.holdout import make_holdout
+    a = make_holdout(RAW, CLEAN, tmp_path / "a.xlsx", 1)
+    b = make_holdout(RAW, CLEAN, tmp_path / "b.xlsx", 2)
+    assert [e["start"] for e in a["events"]] != [e["start"] for e in b["events"]]
