@@ -23,7 +23,11 @@ def _period_hours(hourly: pd.DataFrame) -> float:
     return float(measured.sum()) or float(len(ts))
 
 
-def build_summary(hourly: pd.DataFrame, findings: pd.DataFrame, tariff_azn_per_kwh: float | None) -> dict:
+ANNUALISATION_WARN_FACTOR = 3.0
+
+
+def build_summary(hourly: pd.DataFrame, findings: pd.DataFrame, tariff_azn_per_kwh: float | None,
+                  annualisation_warn_factor: float = ANNUALISATION_WARN_FACTOR) -> dict:
     ts = pd.to_datetime(hourly[C.TIMESTAMP])
     total = float(pd.to_numeric(hourly[C.ENERGY], errors="coerce").sum())
     waste = float(pd.to_numeric(findings["excess_kwh"], errors="coerce").clip(lower=0).sum()) \
@@ -44,6 +48,9 @@ def build_summary(hourly: pd.DataFrame, findings: pd.DataFrame, tariff_azn_per_k
         # extras (not in the contract's required keys)
         "measured_hours": int(hours),
         "annualisation_factor": round(float(annual_factor), 4),
+        # True when the file covers < 1/warn_factor of a year: the ×factor extrapolation assumes the
+        # found waste rate holds in seasons that were never measured.
+        "annualisation_uncertain": bool(np.isfinite(annual_factor) and annual_factor > annualisation_warn_factor),
         "tariff_azn_per_kwh": tariff_azn_per_kwh,
     }
 
@@ -58,6 +65,9 @@ def assumptions_text(summary: dict, tariff_source: str = "") -> list[str]:
         lines.append(f"Tarif {summary['tariff_azn_per_kwh']} AZN/kVt·saat — {tariff_source} (sabit aylıq haqq daxil deyil)")
     else:
         lines.append("Tarif təyin edilməyib — AZN qənaəti hesablanmayıb")
+    if summary.get("annualisation_uncertain"):
+        lines.append(f"DİQQƏT: fayl ilin yalnız ~{100 / summary['annualisation_factor']:.0f} %-ni əhatə edir — "
+                     "illik ekstrapolyasiya qeyri-müəyyəndir (digər mövsümlər ölçülməyib)")
     return lines
 
 
