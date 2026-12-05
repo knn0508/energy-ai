@@ -30,3 +30,6 @@ Live per-agent status: `status.sh` (or the `monitor` tmux window). This file hol
 | 2026-12-06 01:30 | agent/ml thermal-lag experiment (not adopted) | orchestrator | 75 passed, 1 skipped in 20.46s |
 | 2026-12-06 01:45 | agent/pipeline (11afbf8) run()+CLI+exporter | orchestrator | 89 passed, 1 skipped in 43.30s; real file E2E 6.3 s; 45-d CSV 2027 OK |
 | 2026-12-06 01:55 | agent/pipeline (b905830) warnings, annualisation flag, CLI smoke | orchestrator | 91 passed, 1 skipped in 54.38s |
+| 2026-12-06 02:10 | agent/pipeline (623660e, 874c3ff) runtime test + README | orchestrator | ok |
+| 2026-12-06 02:12 | agent/dashboard (9292c11) Streamlit app | orchestrator | 108 passed, 1 skipped in 61.61s (0:01:01); app boots (health ok); fixture gated by env |
+| 2026-12-06 02:40 | agent/anomaly (369b5b1) generate_findings v1 | orchestrator | 119 passed; 2025 → 8 rows, E2E 11.7 s, 7 iş saatları blocks ≈ EDA windows |
