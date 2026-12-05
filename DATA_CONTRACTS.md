@@ -74,3 +74,7 @@ broadcasts. Then everyone `git merge main`.
 similar hours (day type × hour × 3 °C temp bin, coarser fallback). Uses the target over the whole period →
 **analysis/detection only, never a model feature**. `ref_kwh` (q10) is biased LOW by design: use it to
 *detect / sanity-check* waste, never as the kWh counterfactual (excess vs q10 overstates kWh → fails ±30 %).
+`similar_day_reference(feat, k=10, temp_tol=1.5, exclude_window_days=14)` → one row per workday
+(`date, work_kwh, ref_kwh, ratio, excess_kwh, ref_n, ref_method, clean…`): work-hour kWh vs MEDIAN of the K
+closest-temperature measured workdays ≥14 days away. Median → `excess_kwh` IS a usable kWh estimate
+(on 2025 it reproduces the 6 EDA blocks at 0.92–1.12× EDA kWh). Detection/analysis only, not a model feature.
