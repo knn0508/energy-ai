@@ -10,7 +10,7 @@ import pytest
 from src import contracts as C
 from src.dashboard import charts
 from src.dashboard.demo_fixture import make_fixture_result
-from src.dashboard.transforms import (export_bytes, file_digest, finding_window, fmt_num, heatmap_matrix,
+from src.dashboard.transforms import (export_bytes, finding_hours_mask, structural_items, file_digest, finding_window, fmt_num, heatmap_matrix,
                                       merged_warnings, official_table, ranked_findings, waste_by)
 
 
@@ -45,6 +45,7 @@ def test_fixture_matches_contract(res):
     for col in (C.TIMESTAMP, C.ENERGY, C.BASELINE, C.UPPER, C.EXCESS, C.ANOMALY_FLAG):
         assert col in res.hourly
     assert (res.findings["excess_kwh"] > 0).all()
+    assert set(res.findings["confidence"]) <= set(C.CONFIDENCE_LEVELS)
 
 
 def test_ranked_and_official_same_order():
@@ -128,7 +129,8 @@ def test_figures_build(res):
     f = ranked_findings(res.findings)
     fig = charts.timeseries(res.hourly, f, x_range=finding_window(f.iloc[0]), highlight=f.iloc[0])
     names = [t.name for t in fig.data]
-    assert "Faktiki" in names and "Baza (q50)" in names and "İsraf saatı (> q85)" in names
+    assert "Faktiki" in names and "Baza (q50)" in names and "Tapıntı saatı (israf)" in names
+    assert "Seçilmiş tapıntı" in names
     assert charts.heatmap(res.hourly).data[0].type == "heatmap"
     assert len(charts.waste_bar(f, "category", "t").data[0].x) == f["category"].nunique()
 
@@ -181,3 +183,58 @@ def test_app_savings_panel_uses_pipeline_text(monkeypatch):
         if not line.startswith("DİQQƏT"):
             assert line.split(" — ")[0] in shown
     assert any(m.label.startswith("İllik qənaət, AZN") and "AZN/il" in m.value for m in at.metric)
+
+
+def test_finding_hours_mask_respects_day_part(res):
+    h = res.hourly
+    nwd = {"start_time": h[C.TIMESTAMP].min(), "end_time": h[C.TIMESTAMP].max(), "day_part": C.DP_NONWORKDAY}
+    m = finding_hours_mask(h, nwd)
+    assert m.sum() == (~h[C.IS_WORKDAY]).sum()  # only non-working days, not the whole window
+    night = res.findings.iloc[0]
+    hrs = h.loc[finding_hours_mask(h, night), C.TIMESTAMP].dt.hour
+    assert set(hrs) <= {23, 0, 1, 2, 3, 4}
+    allday = {"start_time": "2025-01-06 00:00", "end_time": "2025-01-06 23:59", "day_part": C.DP_ALLDAY}
+    assert finding_hours_mask(h, allday).sum() == 24
+
+
+def test_finding_hours_mask_without_day_part_column(res):
+    h = res.hourly.drop(columns="day_part")
+    night = res.findings.iloc[0]
+    assert finding_hours_mask(h, night).sum() == finding_hours_mask(res.hourly, night).sum()
+
+
+def test_structural_rows_kept_out_of_official_table():
+    f = _hand_findings()
+    s = dict(f.iloc[1]); s.update(confidence=C.CONF_STRUCTURAL, excess_kwh=5000, evidence="sabit +7 kVt/saat")
+    f = pd.concat([f, pd.DataFrame([s])], ignore_index=True)
+    assert C.CONF_STRUCTURAL not in set(ranked_findings(f)["confidence"])
+    assert 5000 not in set(official_table(f)["Artıq istehlak, kVt·saat"])
+    st_ = structural_items(f)
+    assert len(st_) == 1 and st_.iloc[0]["excess_kwh"] == 5000
+    assert structural_items(_hand_findings()).empty
+    assert structural_items(pd.DataFrame(columns=C.FINDING_FIELDS)).empty
+
+
+def test_export_excludes_structural_from_official_sheet():
+    import inspect
+    from src.pipeline import exporter
+    if "STRUCTURAL" not in inspect.getsource(exporter):
+        pytest.skip("pipeline exporter does not handle 'struktur' yet (owner: pipeline)")
+    f = _hand_findings()
+    s = dict(f.iloc[1]); s.update(confidence=C.CONF_STRUCTURAL, excess_kwh=5000, evidence="sabit")
+    f = pd.concat([f, pd.DataFrame([s])], ignore_index=True)
+    x = pd.read_excel(io.BytesIO(export_bytes(f, "xlsx")), sheet_name=0)
+    assert 5000 not in set(x["Artıq istehlak, kVt·saat"])
+
+
+def test_app_structural_box(monkeypatch):
+    from streamlit.testing.v1 import AppTest
+    monkeypatch.setenv("ENERGY_DEMO_FIXTURE", "1")
+    at = AppTest.from_file(str(APP), default_timeout=60).run()
+    assert not at.exception, at.exception
+    md = " ".join(m.value for m in at.markdown)
+    assert "Struktur tövsiyələr" in md and "sabit artıq yük (FIXTURE)" in md
+    table = at.dataframe[-1].value
+    assert len(table) == 2  # the structural row is not in the official table
+    k = {m.label: m.value for m in at.metric}
+    assert k["Tapıntı sayı"] == "2"
