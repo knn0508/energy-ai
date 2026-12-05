@@ -20,6 +20,8 @@ if run is None:
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "data/raw/Dataset_2025_ENERGY_AI_HACKATHON_v2.xlsx"
+pytestmark = pytest.mark.slow   # ~2 min: full pipeline on 14 files
+
 RUNTIME_BUDGET_S = 120   # per file, live on hackathon day
 
 EXPECTED_HOURS = {"three_months": 2208}

@@ -142,6 +142,10 @@ def test_injection_roundtrip_matches_truth(combined):
         s, t = pd.Timestamp(e["start"]), pd.Timestamp(e["end"])
         m = (b[C.TIMESTAMP] >= s) & (b[C.TIMESTAMP] <= t) & _in_day_part(b, e["day_part"])
         assert diff[m].sum() == pytest.approx(e["kwh"], abs=1.0), e["name"]
+        mh = b[C.TIMESTAMP].isin(pd.to_datetime(e["hours"]))
+        assert mh.sum() == e["n_hours"] and diff[mh].sum() == pytest.approx(e["kwh"], abs=1.0), e["name"]
+    all_h = [h for e in truth["events"] for h in e["hours"]]
+    assert len(all_h) == len(set(all_h))                 # events never share an hour
 
 
 def _in_day_part(df, dp):

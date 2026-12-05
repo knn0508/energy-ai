@@ -182,7 +182,8 @@ def _event(g: RawGrid, add: pd.Series, meta: dict) -> dict:
             "n_days": int(t.dt.normalize().nunique()),
             "kwh": round(float(add[hit].sum()), 1),
             "mean_kwh_per_h": round(float(add[hit].mean()), 1),
-            "mean_temp_c": round(float(g.temp[hit].mean()), 1)}
+            "mean_temp_c": round(float(g.temp[hit].mean()), 1),
+            "hours": [x.strftime(C.EXPORT_DATETIME_FMT) for x in t]}
 
 
 def inject(input_path, clean_days_path, out_path, scenarios: list[str], seed: int = 0) -> dict:
