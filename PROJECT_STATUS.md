@@ -18,3 +18,5 @@ Live per-agent status: `status.sh` (or the `monitor` tmux window). This file hol
 |---|---|---|---|
 | 2026-12-05 23:30 | agent/features (143d697) | orchestrator | 12 passed |
 | 2026-12-05 23:45 | agent/data (9cc6f72) | orchestrator | 32 passed (main, incl. 12 features) — follow-up: date-only datetime bug |
+| 2026-12-05 23:58 | agent/data (c454d6f) date-only fix | orchestrator | see below |
+| 2026-12-05 23:58 | agent/features (9454440) e2e via loader | orchestrator | 36 passed in 5.90s |
