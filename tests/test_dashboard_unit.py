@@ -10,7 +10,7 @@ import pytest
 from src import contracts as C
 from src.dashboard import charts
 from src.dashboard.demo_fixture import make_fixture_result
-from src.dashboard.transforms import (export_bytes, file_digest, finding_window, fmt_num, heatmap_matrix,
+from src.dashboard.transforms import (export_bytes, finding_hours_mask, file_digest, finding_window, fmt_num, heatmap_matrix,
                                       merged_warnings, official_table, ranked_findings, waste_by)
 
 
@@ -128,7 +128,8 @@ def test_figures_build(res):
     f = ranked_findings(res.findings)
     fig = charts.timeseries(res.hourly, f, x_range=finding_window(f.iloc[0]), highlight=f.iloc[0])
     names = [t.name for t in fig.data]
-    assert "Faktiki" in names and "Baza (q50)" in names and "İsraf saatı (> q85)" in names
+    assert "Faktiki" in names and "Baza (q50)" in names and "Tapıntı saatı (israf)" in names
+    assert "Seçilmiş tapıntı" in names
     assert charts.heatmap(res.hourly).data[0].type == "heatmap"
     assert len(charts.waste_bar(f, "category", "t").data[0].x) == f["category"].nunique()
 
@@ -181,3 +182,21 @@ def test_app_savings_panel_uses_pipeline_text(monkeypatch):
         if not line.startswith("DİQQƏT"):
             assert line.split(" — ")[0] in shown
     assert any(m.label.startswith("İllik qənaət, AZN") and "AZN/il" in m.value for m in at.metric)
+
+
+def test_finding_hours_mask_respects_day_part(res):
+    h = res.hourly
+    nwd = {"start_time": h[C.TIMESTAMP].min(), "end_time": h[C.TIMESTAMP].max(), "day_part": C.DP_NONWORKDAY}
+    m = finding_hours_mask(h, nwd)
+    assert m.sum() == (~h[C.IS_WORKDAY]).sum()  # only non-working days, not the whole window
+    night = res.findings.iloc[0]
+    hrs = h.loc[finding_hours_mask(h, night), C.TIMESTAMP].dt.hour
+    assert set(hrs) <= {23, 0, 1, 2, 3, 4}
+    allday = {"start_time": "2025-01-06 00:00", "end_time": "2025-01-06 23:59", "day_part": C.DP_ALLDAY}
+    assert finding_hours_mask(h, allday).sum() == 24
+
+
+def test_finding_hours_mask_without_day_part_column(res):
+    h = res.hourly.drop(columns="day_part")
+    night = res.findings.iloc[0]
+    assert finding_hours_mask(h, night).sum() == finding_hours_mask(res.hourly, night).sum()

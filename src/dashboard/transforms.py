@@ -108,3 +108,35 @@ def merged_warnings(pipeline_warnings, validation_warnings) -> list[str]:
             seen.add(key)
             out.append(str(w))
     return out
+
+
+def _hour_day_parts(hourly: pd.DataFrame) -> pd.Series:
+    """Day part of every hourly row: the pipeline's own `day_part` column when present,
+    else derived from the hour and workday flag (non-working days → 'qeyri-iş günü')."""
+    if "day_part" in hourly:
+        return hourly["day_part"].astype(str)
+    ts = pd.to_datetime(hourly[C.TIMESTAMP])
+    work = hourly[C.IS_WORKDAY].astype(bool) if C.IS_WORKDAY in hourly else pd.Series(ts.dt.dayofweek < 5,
+                                                                                         index=hourly.index)
+    dp = ts.dt.hour.map(C.hour_to_day_part)
+    return dp.where(work, C.DP_NONWORKDAY)
+
+
+def finding_hours_mask(hourly: pd.DataFrame, finding: pd.Series | dict) -> pd.Series:
+    """Hours a finding actually covers: inside [start_time, end_time] AND in its day part
+    ('bütün gün' = every hour of the window). A recurring finding spanning months therefore
+    marks only its nights / non-working days, not the whole window."""
+    ts = pd.to_datetime(hourly[C.TIMESTAMP])
+    m = (ts >= pd.Timestamp(finding["start_time"])) & (ts <= pd.Timestamp(finding["end_time"]))
+    dp = str(finding["day_part"])
+    if dp != C.DP_ALLDAY:
+        m &= _hour_day_parts(hourly) == dp
+    return m
+
+
+def findings_hours_mask(hourly: pd.DataFrame, findings: pd.DataFrame) -> pd.Series:
+    m = pd.Series(False, index=hourly.index)
+    if findings is not None:
+        for _, f in findings.iterrows():
+            m |= finding_hours_mask(hourly, f)
+    return m
