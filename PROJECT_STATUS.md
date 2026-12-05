@@ -1,0 +1,18 @@
+# PROJECT STATUS (owner: orchestrator)
+
+Live per-agent status: `status.sh` (or the `monitor` tmux window). This file holds the plan & milestones.
+
+## Timeline (today = 5 Dec 2026, hackathon = 11 Dec, 09:00–18:00, BANM)
+| Date | Milestone | Gate (must be true to pass) |
+|---|---|---|
+| 5 Dec | Contracts frozen · loader reads 2025 file · EDA candidate wastes listed | `load_dataset()` returns 8 760 canonical rows; `reports/eda_report.md` merged |
+| 6 Dec | Features done · first robust q50/q85 baseline · synthetic-injection harness | QA harness runs; model CV(RMSE)/NMBE reported |
+| 7 Dec | Anomaly events + day-parts + categories · first ≤25-row findings on 2025 data | findings pass format test; each row has evidence |
+| 8 Dec | `run_pipeline.py` end-to-end · CSV/XLSX export · QA E2E tests | one command, < 60 s, on 2025 + 3 perturbed files |
+| 9 Dec | Streamlit demo · stress tests (CSV, shifted header, renamed cols, missing occupancy, other year) | demo works offline from fresh clone |
+| 10 Dec | Freeze · bug fixes · savings & ROI numbers checked · 7 slides · rehearsal · backup USB/zip | code freeze tag `v1.0` |
+| 11 Dec | Live run on hidden dataset | — |
+
+## Integration log
+| time | merged branch | by | tests |
+|---|---|---|---|

@@ -1,0 +1,57 @@
+# DATA CONTRACTS (owner: orchestrator)
+
+Code constants live in `src/contracts.py`. Import them; never retype strings.
+
+## 1. Raw input (known 2025 file)
+Sheet `Dataset`, 9 metadata rows, header on Excel row 10:
+`Tarix | Saat | Elektrik enerjisi sərfiyyatı (kVt·saat) | İş / qeyri-iş günü | İş / qeyri-iş saatı | Xarici temperatur (°C) | İşçi / istifadəçi sayı (mövcuddursa) | Qeyd (mövcuddursa)`
+- `Saat` is a string like `08:00` = interval 08:00–08:59.
+- Day type values: `İş günü` / `Qeyri-iş günü`. Hour type: `İş saatı` / `Qeyri-iş saatı` / `Qeyri-iş günü`.
+The hidden file may be CSV, have a different header row, slightly different names, or English names.
+`loader.load_dataset()` must detect the header row and map columns by fuzzy/keyword matching
+(see `COLUMN_ALIASES`) and fail with a clear message listing what it could not map.
+
+## 2. Canonical hourly frame — output of `src.data` (`CANON_COLS`)
+| column | dtype | note |
+|---|---|---|
+| `timestamp` | datetime64 (naive, local Baku) | start of the hour, unique, sorted |
+| `energy_kwh` | float | required |
+| `temp_c` | float | required (if missing → loader error) |
+| `occupancy` | float | NaN allowed if absent in file |
+| `is_workday` | bool | from day-type column; if absent → Mon–Fri |
+| `is_work_hour` | bool | `is_workday & 8 <= hour < 18` unless file provides it |
+| `is_imputed` | bool | True for rows filled by preprocessing |
+
+## 3. Feature frame — output of `src.features.build_features(df) -> (df, feature_cols)`
+Canonical columns + features. Minimum feature set: `hour, dow, month, is_weekend, is_workday,
+is_work_hour, cdh, hdh, temp_lag1..3, temp_roll3, temp_roll24, occupancy, occ_ratio,
+day_part` (+ anything justified). Same function for train and inference. Past-only windows.
+
+## 4. Predictions — output of `src.models.predict`
+Feature frame + `baseline_kwh` (q=0.50), `upper_kwh` (q=0.85), `excess_kwh = max(0, energy_kwh - baseline_kwh)`,
+`anomaly_flag` (bool, `energy_kwh > upper_kwh`).
+
+## 5. Findings — output of `src.anomaly.generate_findings(pred_df, max_rows=25)`
+Internal (English keys, `FINDING_FIELDS`):
+`start_time, end_time, day_part, category, excess_kwh, probable_cause, evidence, n_hours, n_days,
+estimated_savings_azn, recommendation, confidence`
+- `day_part` ∈ `DAY_PARTS` exactly: `gecə` (23:00–04:59), `səhər tezdən` (05:00–07:59),
+  `iş saatları` (08:00–17:59), `axşam` (18:00–22:59), `bütün gün`, `qeyri-iş günü`.
+- A recurring daily problem may be one row covering start date → end date with one day-part,
+  but the window must stay tight (≤2× the true waste duration).
+- `evidence` = short, numeric (e.g. "Gecə orta 112 kWh/saat vs baza 48; 31 gecə; doluluq ≤6").
+- ≤ 25 rows, ranked by `excess_kwh`; independent problems in the same period → separate rows.
+
+## 6. Export (official format — `EXPORT_COLUMNS`)
+`№ | Başlanğıc tarixi | Son tarix | Günün hissəsi | Artıq istehlak, kVt·saat | Ehtimal olunan səbəb | Sübut (qısa)`
+Dates as `YYYY-MM-DD HH:MM`. XLSX and CSV (UTF-8 with BOM so Excel shows Azerbaijani letters).
+Extra columns (category, AZN, recommendation) go to a second sheet `Detallar`.
+
+## 7. Pipeline API — `src.pipeline.orchestrator.run(input_path, output_path=None, config=None) -> PipelineResult`
+`PipelineResult(hourly: DataFrame (predictions), findings: DataFrame, summary: dict, validation: ValidationReport, timings: dict)`
+`summary` keys: `total_kwh, waste_kwh, waste_pct, n_findings, savings_kwh_year, savings_azn_year, period_start, period_end`.
+The dashboard uses only this.
+
+## Change process
+Need a change? `msg.sh orchestrator "CONTRACT CHANGE REQUEST: ..."`. Orchestrator edits, merges to main,
+broadcasts. Then everyone `git merge main`.
