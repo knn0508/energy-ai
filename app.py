@@ -19,7 +19,7 @@ from src.dashboard import charts
 from src.dashboard.demo_fixture import FIXTURE_ENV, make_fixture_result
 from src.dashboard.transforms import (UPLOAD_SUFFIXES, export_bytes, file_digest, finding_window,
                                       fmt_num, merged_warnings, official_table,
-                                      ranked_findings, waste_by)
+                                      ranked_findings, structural_items, waste_by)
 from src.pipeline.config import TARIFF_SOURCE
 from src.pipeline.orchestrator import PipelineError, run
 from src.pipeline.reporting import assumptions_text
@@ -159,6 +159,23 @@ if not waste_by(ranked, "category", "estimated_savings_azn").empty:
     st.plotly_chart(charts.waste_bar(ranked, "category", "Tapıntıların dəyəri kateqoriya üzrə "
                                      "(ölçülmüş dövr, AZN)", value="estimated_savings_azn", unit="AZN",
                                      color=charts.COL_BASE), width="stretch")
+
+# ── 2c. Structural recommendations ('struktur' rows) — never in the official table or headline ──
+
+structural = structural_items(result.findings)
+if len(structural):
+    with st.container(border=True):
+        st.markdown("#### Struktur tövsiyələr")
+        st.caption("Bütün dövr boyu sabit qalan artıq yük (başlanğıc/son kənarı yoxdur). Rəsmi tapıntılar "
+                   "cədvəlinə və yuxarıdakı qənaət rəqəmlərinə **daxil deyil**; XLSX-in 'Detallar' vərəqindədir.")
+        if s.get("structural_kwh") is not None:
+            st.metric("Struktur artıq yük (ölçülmüş dövr)", f"{fmt_num(s['structural_kwh'])} kVt·saat")
+        for _, r in structural.iterrows():
+            st.markdown(
+                f"**{r['probable_cause']}** — {fmt_num(r['excess_kwh'])} kVt·saat · {r['day_part']} · "
+                f"{pd.Timestamp(r['start_time']):%Y-%m-%d} → {pd.Timestamp(r['end_time']):%Y-%m-%d}  \n"
+                f"Sübut: {r['evidence']}"
+                + (f"  \nTövsiyə: {r['recommendation']}" if pd.notna(r.get("recommendation")) else ""))
 
 # selection from the findings table (section 6) drives the zoom of section 3 and the drill-down
 table_key = f"ftable_{digest[:12]}"

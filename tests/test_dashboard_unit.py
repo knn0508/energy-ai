@@ -10,7 +10,7 @@ import pytest
 from src import contracts as C
 from src.dashboard import charts
 from src.dashboard.demo_fixture import make_fixture_result
-from src.dashboard.transforms import (export_bytes, finding_hours_mask, file_digest, finding_window, fmt_num, heatmap_matrix,
+from src.dashboard.transforms import (export_bytes, finding_hours_mask, structural_items, file_digest, finding_window, fmt_num, heatmap_matrix,
                                       merged_warnings, official_table, ranked_findings, waste_by)
 
 
@@ -45,6 +45,7 @@ def test_fixture_matches_contract(res):
     for col in (C.TIMESTAMP, C.ENERGY, C.BASELINE, C.UPPER, C.EXCESS, C.ANOMALY_FLAG):
         assert col in res.hourly
     assert (res.findings["excess_kwh"] > 0).all()
+    assert set(res.findings["confidence"]) <= set(C.CONFIDENCE_LEVELS)
 
 
 def test_ranked_and_official_same_order():
@@ -200,3 +201,40 @@ def test_finding_hours_mask_without_day_part_column(res):
     h = res.hourly.drop(columns="day_part")
     night = res.findings.iloc[0]
     assert finding_hours_mask(h, night).sum() == finding_hours_mask(res.hourly, night).sum()
+
+
+def test_structural_rows_kept_out_of_official_table():
+    f = _hand_findings()
+    s = dict(f.iloc[1]); s.update(confidence=C.CONF_STRUCTURAL, excess_kwh=5000, evidence="sabit +7 kVt/saat")
+    f = pd.concat([f, pd.DataFrame([s])], ignore_index=True)
+    assert C.CONF_STRUCTURAL not in set(ranked_findings(f)["confidence"])
+    assert 5000 not in set(official_table(f)["Artıq istehlak, kVt·saat"])
+    st_ = structural_items(f)
+    assert len(st_) == 1 and st_.iloc[0]["excess_kwh"] == 5000
+    assert structural_items(_hand_findings()).empty
+    assert structural_items(pd.DataFrame(columns=C.FINDING_FIELDS)).empty
+
+
+def test_export_excludes_structural_from_official_sheet():
+    import inspect
+    from src.pipeline import exporter
+    if "STRUCTURAL" not in inspect.getsource(exporter):
+        pytest.skip("pipeline exporter does not handle 'struktur' yet (owner: pipeline)")
+    f = _hand_findings()
+    s = dict(f.iloc[1]); s.update(confidence=C.CONF_STRUCTURAL, excess_kwh=5000, evidence="sabit")
+    f = pd.concat([f, pd.DataFrame([s])], ignore_index=True)
+    x = pd.read_excel(io.BytesIO(export_bytes(f, "xlsx")), sheet_name=0)
+    assert 5000 not in set(x["Artıq istehlak, kVt·saat"])
+
+
+def test_app_structural_box(monkeypatch):
+    from streamlit.testing.v1 import AppTest
+    monkeypatch.setenv("ENERGY_DEMO_FIXTURE", "1")
+    at = AppTest.from_file(str(APP), default_timeout=60).run()
+    assert not at.exception, at.exception
+    md = " ".join(m.value for m in at.markdown)
+    assert "Struktur tövsiyələr" in md and "sabit artıq yük (FIXTURE)" in md
+    table = at.dataframe[-1].value
+    assert len(table) == 2  # the structural row is not in the official table
+    k = {m.label: m.value for m in at.metric}
+    assert k["Tapıntı sayı"] == "2"

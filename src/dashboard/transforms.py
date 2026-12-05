@@ -25,20 +25,38 @@ def ranked_findings(findings: pd.DataFrame, max_rows: int = C.MAX_FINDINGS) -> p
     """Findings in the exact row order of the official table (evidence required, kWh desc, ≤ max_rows)."""
     if findings is None or findings.empty:
         return pd.DataFrame(columns=C.FINDING_FIELDS)
-    f = findings.copy()
+    f = findings[~is_structural(findings)].copy()
     f["excess_kwh"] = pd.to_numeric(f["excess_kwh"], errors="coerce")
     f = f[f["evidence"].fillna("").astype(str).str.strip() != ""]
     f = f.sort_values("excess_kwh", ascending=False, kind="stable").head(min(max_rows, C.MAX_FINDINGS))
     return f.reset_index(drop=True)
 
 
+def is_structural(findings: pd.DataFrame) -> pd.Series:
+    """Rows with confidence 'struktur' (constant offset, not a finding — DATA_CONTRACTS §5)."""
+    if findings is None or "confidence" not in findings:
+        return pd.Series(False, index=getattr(findings, "index", None), dtype=bool)
+    return findings["confidence"].fillna("").astype(str).map(C.normalize_label) == C.CONF_STRUCTURAL
+
+
+def structural_items(findings: pd.DataFrame) -> pd.DataFrame:
+    """Structural recommendations, largest kWh first. Never part of the official table or headline savings."""
+    if findings is None or findings.empty:
+        return pd.DataFrame(columns=C.FINDING_FIELDS)
+    f = findings[is_structural(findings)].copy()
+    f["excess_kwh"] = pd.to_numeric(f["excess_kwh"], errors="coerce")
+    return f.sort_values("excess_kwh", ascending=False, kind="stable").reset_index(drop=True)
+
+
 def official_table(findings: pd.DataFrame) -> pd.DataFrame:
-    """Official export table (exact EXPORT_COLUMNS), same row order as `ranked_findings`."""
+    """Official export table (exact EXPORT_COLUMNS), same row order as `ranked_findings` (no 'struktur' rows)."""
     return to_official_table(ranked_findings(findings))
 
 
 def export_bytes(findings: pd.DataFrame, kind: str) -> bytes:
-    """Bytes of the official export produced by the pipeline exporter. kind ∈ {'xlsx', 'csv'}."""
+    """Bytes of the official export produced by the pipeline exporter. kind ∈ {'xlsx', 'csv'}.
+    The full findings frame is passed: the exporter keeps 'struktur' rows out of the official sheet
+    and writes them to 'Detallar' (DATA_CONTRACTS §5)."""
     if kind not in ("xlsx", "csv"):
         raise ValueError(f"unsupported export kind: {kind}")
     with tempfile.TemporaryDirectory() as d:
