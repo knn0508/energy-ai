@@ -5,18 +5,21 @@ import pandas as pd
 import plotly.graph_objects as go
 
 from src import contracts as C
-from src.dashboard.transforms import flagged_hours, heatmap_matrix, waste_by
+from src.dashboard.transforms import (finding_hours_mask, findings_hours_mask, flagged_hours, heatmap_matrix,
+                                      waste_by)
 
 COL_ACTUAL = "#1f4e79"
 COL_BASE = "#2e8b57"
 COL_BAND = "rgba(46,139,87,0.15)"
 COL_WASTE = "#d62728"
-COL_FINDING = "rgba(214,39,40,0.10)"
+COL_FLAG_OTHER = "rgba(214,39,40,0.35)"
+COL_SELECTED = "#7f0000"
 
 
 def timeseries(hourly: pd.DataFrame, findings: pd.DataFrame | None = None,
                x_range: tuple | None = None, highlight: pd.Series | dict | None = None) -> go.Figure:
-    """Actual vs baseline (q50) with the q50–q85 band, anomalous hours in red, findings shaded."""
+    """Actual vs baseline (q50) with the q50–q85 band. Hours covered by a finding (window ∩ day part) are
+    red; other > q85 hours are faint red; the selected finding is outlined."""
     ts = pd.to_datetime(hourly[C.TIMESTAMP])
     fig = go.Figure()
     if C.UPPER in hourly and C.BASELINE in hourly:
@@ -30,16 +33,26 @@ def timeseries(hourly: pd.DataFrame, findings: pd.DataFrame | None = None,
     if C.BASELINE in hourly:
         fig.add_trace(go.Scattergl(x=ts, y=hourly[C.BASELINE], mode="lines", name="Baza (q50)",
                                    line=dict(color=COL_BASE, width=1, dash="dot")))
+    in_find = findings_hours_mask(hourly, findings) if findings is not None and len(findings) else \
+        pd.Series(False, index=hourly.index)
     fl = flagged_hours(hourly)
-    if len(fl):
-        fig.add_trace(go.Scattergl(x=pd.to_datetime(fl[C.TIMESTAMP]), y=fl[C.ENERGY], mode="markers",
-                                   name="İsraf saatı (> q85)", marker=dict(color=COL_WASTE, size=4)))
-    if findings is not None and len(findings):
-        for _, f in findings.iterrows():
-            fig.add_vrect(x0=f["start_time"], x1=f["end_time"], fillcolor=COL_FINDING, line_width=0, layer="below")
+    other = fl[~in_find.reindex(fl.index, fill_value=False)]
+    if len(other):
+        fig.add_trace(go.Scattergl(x=pd.to_datetime(other[C.TIMESTAMP]), y=other[C.ENERGY], mode="markers",
+                                   name="> q85 (tapıntıya düşməyən)",
+                                   marker=dict(color=COL_FLAG_OTHER, size=3)))
+    fh = hourly[in_find]
+    if len(fh):
+        fig.add_trace(go.Scattergl(x=pd.to_datetime(fh[C.TIMESTAMP]), y=fh[C.ENERGY], mode="markers",
+                                   name="Tapıntı saatı (israf)", marker=dict(color=COL_WASTE, size=4)))
     if highlight is not None:
-        fig.add_vrect(x0=highlight["start_time"], x1=highlight["end_time"], fillcolor="rgba(214,39,40,0.25)",
-                      line=dict(color=COL_WASTE, width=1), layer="below")
+        fig.add_vrect(x0=highlight["start_time"], x1=highlight["end_time"], fillcolor="rgba(0,0,0,0)",
+                      line=dict(color=COL_WASTE, width=1, dash="dash"), layer="below")
+        sh = hourly[finding_hours_mask(hourly, highlight)]
+        if len(sh):
+            fig.add_trace(go.Scattergl(x=pd.to_datetime(sh[C.TIMESTAMP]), y=sh[C.ENERGY], mode="markers",
+                                       name="Seçilmiş tapıntı",
+                                       marker=dict(color=COL_SELECTED, size=7, symbol="circle-open")))
     fig.update_layout(
         height=430, margin=dict(l=10, r=10, t=30, b=10), hovermode="x unified",
         legend=dict(orientation="h", y=1.08, x=0), yaxis_title="kVt·saat",

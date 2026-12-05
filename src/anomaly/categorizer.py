@@ -14,11 +14,13 @@ def day_part_of(ev: Event) -> str:
 
 
 def confidence(ev: Event) -> str:
+    if ev.structural:
+        return C.CONF_STRUCTURAL
     if ev.source == "model" and ev.n_hi >= 3 and ev.z_max >= 5:
-        return "yüksək"
+        return C.CONF_HIGH
     if ev.source == "rule" or ev.n_hi < 2:
-        return "aşağı"
-    return "orta"
+        return C.CONF_LOW
+    return C.CONF_MEDIUM
 
 
 def categorize(ev: Event, temp_mean: float, peak_hour: int | None, cfg: dict) -> dict:

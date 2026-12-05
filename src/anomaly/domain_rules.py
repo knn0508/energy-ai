@@ -22,7 +22,14 @@ DEFAULT_CONFIG: dict = {
     "min_run_rel": 0.05,     # run mean excess / run mean baseline
     "min_kwh_frac": 0.0005,  # run kWh ≥ this share of total metered energy …
     "min_kwh_abs": 50.0,     # … and ≥ this many kWh
-    "max_gap_days": {"default": 10.0, C.DP_NONWORKDAY: 16.0},  # calendar gap that breaks a run
+    "max_gap_days": {"default": 7.0, C.DP_NONWORKDAY: 16.0},  # calendar gap that breaks a run
+    # ── change-point split inside a run (two problems back to back)
+    "cp_min_segments": 2,
+    "cp_min_t": 10.0,
+    "cp_min_rel_step": 0.5,
+    # ── a rule run covering ≥ this share of the period with a rule reference has no event edges:
+    #    one 'struktur' row, outside dedupe / all-day merge
+    "structural_min_share": 0.5,
     # ── all-day merge: runs of ≥ N different day parts overlapping in time → one "bütün gün" row
     "allday_min_parts": 3,
     "allday_min_overlap": 0.5,
