@@ -60,3 +60,4 @@ no further ml threshold tuning without a QA scenario showing gain and no regress
 4. 8–9 Dec gates: stress tests (other year/short file/missing occupancy) already pass in
    `tests/test_e2e_unseen.py`; next: fresh-clone install test, offline demo, 7 slides, `v1.0` tag on 10 Dec.
 | 2026-12-06 03:30 | dashboard (daf5e24); anomaly v3, ml model card, pipeline README, qa holdout — batch --no-test, then one full suite | orchestrator | [exited with code 0] |
+| 2026-12-06 20:10 | ml diagnosis, data alias fix, anomaly v4 (all-day detector), qa holdout fix | orchestrator | gate: PRIVATE held-out v3→v4: detected 42→45/60, kWh bonus 39→44/60, FP rows 13→7; fixed 7/7; 2025 table byte-identical |
