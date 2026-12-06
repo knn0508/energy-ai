@@ -27,25 +27,36 @@ _NORM_ALIASES = {k: [normalize_label(a) for a in v] for k, v in COLUMN_ALIASES.i
 
 
 # ───────────────────────────── column mapping ─────────────────────────────
+SPECIFIC_KEYS = ["day_type", "hour_type", ENERGY, TEMP, OCCUPANCY]
+
+
+def _alias_hit(key: str, h: str) -> int:
+    return max((len(a) for a in _NORM_ALIASES[key] if a in h), default=0)
+
+
 def map_columns(headers: list) -> dict[str, int]:
     """Map alias keys -> column index. Each column claimed once, keys resolved in order.
 
-    Within one key, the column whose matching alias is longest wins (more specific).
+    Within one key, the column whose matching alias is longest wins (more specific). For the
+    specific keys, a column that ALSO matches another specific key's aliases is "ambiguous"
+    (e.g. 'Aktiv işçi sayı' matches energy via 'aktiv' and occupancy via 'işçi') and is only
+    used when no unambiguous candidate exists.
     """
     norm = [normalize_label(h) if h is not None and not _is_blank(h) else "" for h in headers]
     claimed: set[int] = set()
     mapping: dict[str, int] = {}
     for key in ALIAS_RESOLUTION_ORDER:
-        best, best_len = None, 0
-        for i, h in enumerate(norm):
-            if i in claimed or not h:
-                continue
-            hit = max((len(a) for a in _NORM_ALIASES[key] if a in h), default=0)
-            if hit > best_len:
-                best, best_len = i, hit
-        if best is not None:
-            mapping[key] = best
-            claimed.add(best)
+        cands = [(i, _alias_hit(key, h)) for i, h in enumerate(norm) if i not in claimed and h]
+        cands = [(i, n) for i, n in cands if n > 0]
+        if not cands:
+            continue
+        if key in SPECIFIC_KEYS:
+            clean = [(i, n) for i, n in cands
+                     if not any(_alias_hit(k, norm[i]) for k in SPECIFIC_KEYS if k != key)]
+            cands = clean or cands
+        best = max(cands, key=lambda t: t[1])[0]
+        mapping[key] = best
+        claimed.add(best)
     return mapping
 
 
