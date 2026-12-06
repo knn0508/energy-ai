@@ -12,6 +12,11 @@ Nümayiş günü rəqəmlər dəyişə bilər (yeni verilənlər, yeni model) �
 - [ ] İnternet lazım deyil (şəbəkəsiz yoxlanılıb); yenə də Wi-Fi söndürülə bilər.
 - [ ] Bir dəfə qabaqcadan yükləyin — nəticə keşlənir, canlıda eyni faylın təkrar yüklənməsi ani olur.
 
+## Təmiz quraşdırma (təzə `git clone` + yeni venv, 2026-12-06 ölçülüb)
+`git clone` <1 s · `python -m venv` 4 s · `pip install -r requirements.txt` 42 s (**internet lazımdır, yalnız quraşdırmada**) ·
+`streamlit run app.py` 1 s-də hazır · real fayl yüklənəndən nəticəyə 7,3 s (təkrar göstəriş 0,2 s, keşdən) ·
+qısa CSV 3,4 s. Server jurnalında xəta yoxdur. Nümayişdən əvvəl quraşdırmanı **internet olan yerdə** edin.
+
 ## Axın
 
 | Vaxt | Addım | Nə deyirik / göstəririk |
