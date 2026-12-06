@@ -91,15 +91,15 @@ def temp_regime(temp_mean: float, cfg: dict) -> str:
 _WORK = {
     "cooling": ("İş saatlarında soyutma israfı",
                 f"{EQ_CHILLER}: soyutma yükü eyni temperaturlu günlərdən yüksəkdir — kondensatorun çirklənməsi, "
-                "setpoint sürüşməsi və ya çillerlərin artıq sayda işləməsi ehtimalı",
-                "Çiller/VRF setpoint və ardıcıllıq qrafikini yoxlayın, kondensatoru təmizləyin, "
+                "temperatur təyinatının (setpoint) sürüşməsi və ya çillerlərin artıq sayda işləməsi ehtimalı",
+                "Çiller/VRF temperatur təyinatını və işə düşmə ardıcıllığını yoxlayın, kondensatoru təmizləyin, "
                 "kVt/ton göstəricisini həftəlik izləyin"),
     "heating": ("İş saatlarında isitmə israfı",
                 f"{EQ_HEATERS} / {EQ_HEATING}: səhər işə gəlişdə fərdi qızdırıcılar və isitmə nasosları "
                 "normadan artıq işləyir",
                 "Mərkəzi isitmənin səhər əvvəlcədən qızdırma qrafikini düzəldin, fərdi qızdırıcılara "
                 "taymerli rozetka qoyun"),
-    "shoulder": ("Keçid mövsümündə HVAC israfı",
+    "shoulder": ("Keçid mövsümündə isitmə-soyutma israfı",
                  f"{EQ_AHU}: isitmə/soyutma lazım olmayan temperaturda AHU tam hava sərfi ilə və ya "
                  "eyni vaxtda isitmə və soyutma rejimində işləyir",
                  "AHU/VAV rejimini (economizer, minimal hava sərfi) və isitmə-soyutma kilidini yoxlayın"),
@@ -108,20 +108,20 @@ _OFF = {
     C.DP_NIGHT: ("Gecə israfı",
                  f"{EQ_AHU} / {EQ_LIGHT_IT}: gecə rejiminə (setback) keçilmir, ventilyasiya və ya işıqlandırma "
                  "boş binada işləyir",
-                 "BMS gecə qrafikini bərpa edin; boş binada AHU və işıqları avtomatik söndürün"),
+                 "Bina idarəetmə sisteminin (BMS) gecə qrafikini bərpa edin; boş binada AHU və işıqları avtomatik söndürün"),
     C.DP_EARLY: ("Səhər tezdən erkən işə salınma",
-                 f"{EQ_AHU} / {EQ_HEATING}: HVAC iş saatından xeyli əvvəl tam gücə keçir",
+                 f"{EQ_AHU} / {EQ_HEATING}: isitmə-soyutma-ventilyasiya sistemi iş saatından xeyli əvvəl tam gücə keçir",
                  "Optimal start alqoritmi tətbiq edin — işəsalma vaxtını xarici temperatura görə hesablayın"),
     C.DP_EVENING: ("Axşam yükü azalmır",
                    f"{EQ_LIGHT_IT} / {EQ_AHU}: iş günü bitdikdən sonra yük baza səviyyəsinə enmir",
                    "18:00-dan sonra mərhələli söndürmə qrafiki və işıqlar üçün hərəkət sensorları tətbiq edin"),
     C.DP_NONWORKDAY: ("Qeyri-iş günü israfı",
-                      f"{EQ_AHU} / {EQ_CHILLER}: qeyri-iş günlərində HVAC və ya işıqlandırma iş günü gecəsi "
+                      f"{EQ_AHU} / {EQ_CHILLER}: qeyri-iş günlərində isitmə-soyutma-ventilyasiya sistemi (HVAC) və ya işıqlandırma iş günü gecəsi "
                       "səviyyəsinə endirilmir (bina boşdur)",
-                      "Həftəsonu/bayram üçün ayrıca BMS təqvimi qurun, növbətçi zonaları ayrıca idarə edin"),
+                      "Həftəsonu/bayram üçün bina idarəetmə sistemində (BMS) ayrıca təqvim qurun, növbətçi zonaları ayrıca idarə edin"),
     C.DP_ALLDAY: ("Gün boyu artıq yük",
                   f"{EQ_AHU} / {EQ_CHILLER}: avadanlıq 24 saat iş rejimində qalıb (qrafik söndürülməyib)",
-                  "BMS iş qrafikini yoxlayın, əl ilə 'override' rejimlərini ləğv edin"),
+                  "Bina idarəetmə sisteminin (BMS) iş qrafikini yoxlayın, əl ilə qoyulmuş istisna rejimlərini ləğv edin"),
 }
 
 
