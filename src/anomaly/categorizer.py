@@ -27,5 +27,9 @@ def categorize(ev: Event, temp_mean: float, peak_hour: int | None, cfg: dict) ->
     dp = day_part_of(ev)
     regime = temp_regime(temp_mean, cfg)
     category, cause, rec = describe(dp, regime, peak_hour)
+    if ev.structural:
+        category = "Struktur fərq (tövsiyə): " + category[0].lower() + category[1:]
+        cause = "Daimi rejim fərqi, hadisə deyil — " + cause
+        rec = "Tövsiyə: " + rec[0].lower() + rec[1:]
     return {"day_part": dp, "category": category, "probable_cause": cause,
             "recommendation": rec, "confidence": confidence(ev), "regime": regime}
