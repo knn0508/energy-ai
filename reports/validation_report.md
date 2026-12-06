@@ -147,3 +147,35 @@ Seed-to-seed spread: v4 scored 75 % on the first private set and 83 % on this on
 ### 6.3 End-to-end unseen formats on main (v4)
 `python -m pytest -q -m slow tests/test_e2e_unseen.py` → 16 passed in 142 s (main @ 0fffe3d).
 Fast suite after merging v5: `python -m pytest -q -m "not slow"` → 166 passed, 1 skipped, 16 deselected in 71.5 s.
+
+## 7. PRESENTATION CHECK — every number planned for the slides (`docs/SLAYD_PLANI.md`, draft)
+Independently re-run by qa on main @ 6707b83 (2026-12-06). ✅ = reproduced from a fresh run; ⚠ = reproduced but
+the slide wording is inaccurate / needs a qualifier; ❌ = not reproducible. One-off figure source: `r = run(<file>)`
+(`from src.pipeline.orchestrator import run`), `r.summary`, `r.findings`; or the CLI
+`python run_pipeline.py --input data/raw/Dataset_2025_ENERGY_AI_HACKATHON_v2.xlsx --output findings.xlsx`.
+
+| # | Slide | Number / claim in plan | Value qa got | Reproduce | Status |
+|---|---|---|---|---|---|
+| 1 | 1,5 | Waste 77 970 kWh = 6.5 % | 77 970 kWh (Σ of the 7 non-structural rows); 6.5 % = `summary` | `r.summary['waste_kwh']`, `['waste_pct']` | ✅ |
+| 2 | 5 | 9 746 AZN/yr at 0.125 AZN/kWh | 77 970 × 0.125 = 9 746.25 | `r.summary['savings_azn_year']` | ✅ arithmetic; tariff itself is an external fact — **not verifiable by code**, Sənan to confirm |
+| 3 | 5 | Avoidable 62 524 kWh (80 %) ≈ 7 815 AZN | 62 523.9 kWh, 80.2 %, 7 815.5 AZN, using Σ kWh×(1−3/n_days) over the 7 rows | formula in plan applied to `r.findings` (`confidence != 'struktur'`) | ✅ formula reproduced; ⚠ the underlying "alert on 3rd day" assumption is **unverified** until `reports/early_warning_replay.md` lands — until then show it as an assumption, not a result |
+| 4 | 1,5 | Structural ≤ 16 554 kWh/yr (non-workday) | 16 554 kWh, 95 non-workdays, 44 vs 37 kWh/h (+20 %) | `r.findings[confidence=='struktur']` | ✅ |
+| 5 | 1 | "7 waste blocks, all workday work-hours" | 7 official rows, all `iş saatları` | `r.findings` | ✅ |
+| 6 | 1 | "+14…+30 %" | blocks are **+15 … +29 %** (29, 25, 23, 24, 18, 16, 15) | evidence text of each row | ⚠ change to "+15…+29 %" |
+| 7 | 1 | Largest: 23 Jun–16 Jul, 23.1 MWh | 2025-06-23 → 07-16, 23 130 kWh (+29 %, 17 workdays) | row 1 | ✅ |
+| 8 | 1 | "Night / evening / weekend quiet" | night & evening: no finding. Non-workdays: constant +7 kWh/h (+20 %) offset reported as the `struktur` row | row `struktur` | ⚠ "weekend quiet" contradicts the structural row — say "no waste events at night/evening/weekends; a constant ~+20 % non-workday offset is a BMS-schedule recommendation" |
+| 9 | 2 | Occupancy 1117 vs 1120 | 1117 vs 1120 for block 1 (other blocks 1112–1129) | evidence text | ✅ |
+| 10 | 2 | "3 independent methods within 0.9–1.3×" | ml vs EDA kWh ratios 0.96–1.20× over the 6 EDA blocks (`model_performance.md` table, thermal-lag "base" row); similar-day check for block 1: 23 347 vs 23 130 kWh (1.01×) | `reports/model_performance.md` §thermal-lag; evidence text | ✅ (ranges are looser than measured; 0.96–1.20 is the exact figure) |
+| 11 | 2,7 | Model CV(RMSE) 15 %, NMBE −2 % (ASHRAE 14: 30 % / ±10 %) | **clean hours only**: CV(RMSE) 14.97 %, NMBE −2.02 %, q85 coverage 84.6 %. **All hours: CV(RMSE) 25.7 %, NMBE +5.5 %** (includes the waste hours) | `python -m src.models.evaluation --input data/raw/Dataset_2025_ENERGY_AI_HACKATHON_v2.xlsx --out <f.json> --skip-injection` → `cv_month_robust.clean_hours` / `.all_hours` (re-run by qa, identical to committed `artifacts/evaluation.json`) | ⚠ slide must say "on clean (non-waste) hours, leave-one-month-out"; quoting 15 %/−2 % without the qualifier would be misleading |
+| 12 | 4 | "8–14 s" for a new file | 8.1 s (fresh clone, idle machine), 7.3–10 s other runs, **18.9 s** while other agents were running | `r.timings['total']` | ⚠ say "under 20 s" (≈ 8 s on an idle machine) |
+| 13 | 6 | "16 file formats tested" | **14 format variants** (16 pytest tests = 14 variants + variant-list check + other-year check) | `python -m pytest -q -m slow tests/test_e2e_unseen.py` → 16 passed | ❌ as worded → write "14 format variants" |
+| 14 | 6,7 | Short file: 3-month example 934 kWh waste, annualised 3 706 kWh ≈ 463 AZN | 934 kWh (0.38 %), factor 3.97 → 3 706 kWh, 463 AZN, `annualisation_uncertain = True`; file = `coord/handoff/dashboard/short_demo_3months.csv` | `run(<that file>).summary` | ✅ |
+| 15 | 7 | Same block 13 207 kWh in full year vs 934 in 3-month file | full year: Apr 8–May 6 block = 13 207 kWh ✅; 3-month file: only a 2-day finding 04-23..24 = 934 kWh ✅ (cause not proven; baseline absorption is the working hypothesis) | both runs above | ✅ numbers; cause = hypothesis |
+| 16 | 7 | "Hidden test: 93 % found, 90 % kWh bonus" | blind seeds, v5: 56/60 = 93.3 %, 54/60 = 90 % (§6.2) | `python -m scripts.synth.holdout ... --seeds <fresh>` | ⚠ one round only, 60 events, seed-to-seed spread ≈ ±8 points → say "about 90 %"; label as our own synthetic test (the slide already does) |
+| 17 | 7 | Lowest detected +12–17 % | detected range +13.9 … +28.2 % work-hour blocks, 3 of 10 blocks at +12.7–16.9 % missed (§6.2) | blind round | ✅ |
+| 18 | 3 | "2025 blocks lasted 6–25 workdays" | 7 official blocks: 3, 7, 11, 13, 17, 21, 25 workdays | `r.findings['n_days']` | ⚠ shortest block is 3 workdays, not 6 (the 3-day block has `orta` confidence); the 3-day alert rule gives no avoidable kWh for it |
+| 19 | 3 | "3 yoxlama eyni kVt·saatı verir" (model, similar days, EDA) | see row 10 | — | ✅ |
+
+**Cannot reproduce (❌/open):** tariff category (external), "alert on the 3rd high workday" detection delay
+(pending replay), the *cause* of the short-file shortfall.
+**Wording fixes required before the slides:** rows 6, 8, 11, 12, 13, 16, 18.
