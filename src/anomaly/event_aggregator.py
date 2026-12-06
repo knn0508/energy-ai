@@ -227,6 +227,77 @@ def merge_all_day(events: list[Event], cfg: dict, seg: pd.DataFrame | None = Non
     return out
 
 
+def allday_days(events: list[Event], seg: pd.DataFrame, cfg: dict, total_kwh: float = 0.0) -> list[Event]:
+    """Short all-day problems that mix workdays and days off (e.g. Thu–Sat), found per calendar day.
+
+    Each model segment is dated by the day holding its last hour (a night 23:00–04:59 belongs to the
+    morning it ends in). A workday is "all-day elevated" when ≥ allday_day_min_lo of its parts are
+    elevated, work hours included, and ≥ allday_day_min_hi OFF-hour parts are strongly elevated by
+    ≥ allday_off_min_rel (a work-hour block with slightly warm nights is not an all-day problem);
+    a non-working day when its segment is strongly elevated by ≥ allday_off_min_rel.
+    Consecutive such days (≥ allday_min_days, ≥ 1 workday) → one `bütün gün` event, if it passes the
+    usual kWh / relative-excess acceptance. Non-structural events lying mostly inside its window are
+    replaced by it; hours of events that are kept are excluded from it (nothing counted twice).
+    """
+    m = seg[(seg["source"] == "model") & (seg["n_valid"] > 0)].copy()
+    if m.empty:
+        return events
+    min_kwh = max(cfg["min_kwh_abs"], cfg["min_kwh_frac"] * max(total_kwh, 0.0))
+    m["day"] = m["end"].dt.normalize()
+    rows = []
+    for day, g in m.groupby("day", sort=True):
+        big = g["hi"] & (g["rel"] >= cfg["allday_off_min_rel"])
+        nw = bool((g["day_part"] == C.DP_NONWORKDAY).all())
+        if nw:
+            ok = bool(big.all())
+        else:
+            wd = g["day_part"] != C.DP_NONWORKDAY
+            off = wd & g["day_part"].isin([C.DP_NIGHT, C.DP_EARLY, C.DP_EVENING])
+            ok = int(g.loc[wd, "lo"].sum()) >= cfg["allday_day_min_lo"] \
+                and int(big[off].sum()) >= cfg["allday_day_min_hi"] \
+                and bool(g.loc[g["day_part"] == C.DP_WORK, "lo"].any())
+        rows.append((day, ok, not nw, g["seg"].astype(int).tolist()))
+
+    def accept(ev: Event) -> bool:
+        return ev.kwh >= min_kwh and ev.base_sum > 0 and ev.kwh / ev.base_sum >= cfg["min_run_rel"]
+
+    def build(segs: list[int]) -> Event:
+        ev = _event(m[m["seg"].isin(segs)].reset_index(drop=True), C.DP_ALLDAY, "model")
+        ev.parts = sorted(set(m.loc[m["seg"].isin(segs), "day_part"]))
+        return ev
+
+    found, run = [], []
+
+    def close():
+        if len(run) >= cfg["allday_min_days"] and any(r[2] for r in run):
+            ev = build([s for r in run for s in r[3]])
+            if accept(ev):
+                found.append(ev)
+
+    for r in rows:
+        if r[1] and run and (r[0] - run[-1][0]).days == 1:
+            run.append(r)
+        else:
+            close()
+            run = [r] if r[1] else []
+    close()
+    if not found:
+        return events
+    kept = [e for e in events if e.structural or not any(_inside(e, a) >= 0.5 for a in found)]
+    used = {s for e in kept if not e.structural for s in e.segs}
+    new = [build(rest) for a in found if (rest := [s for s in a.segs if s not in used])]
+    return kept + new
+
+
+def _inside(e: Event, a: Event) -> float:
+    """Share of e's window that lies inside a's window."""
+    inter = (min(e.end, a.end) - max(e.start, a.start)).total_seconds()
+    dur = (e.end - e.start).total_seconds()
+    if inter < 0:
+        return 0.0
+    return 1.0 if dur <= 0 else inter / dur
+
+
 def dedupe(events: list[Event]) -> list[Event]:
     """Same day part + overlapping ≥ 50 % → keep one event (no double counting).
 
