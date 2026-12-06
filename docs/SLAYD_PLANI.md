@@ -8,7 +8,7 @@ Qiymətləndirmə çəkiləri: tapıntı 20 · texniki işləklik 20 · **qəna�
 Eyni əks-faktiki baza modeli (bu bina bu saatda, bu temperaturda, bu qədər insanla nə qədər işlətməli idi?) sayğac
 məlumatı gəldikcə hər gün işləyir. Ardıcıl **3 yüksək iş günü** (hər biri adi gündəlik dəyişmənin 3 qatından çox)
 → xəbərdarlıq: günün hissəsi + təxmini kVt·saat + ehtimal olunan avadanlıq qrupu + tövsiyə.
-İsraf "ilin sonunda hesabatda" yox, **3-cü gündə** tapılır; 2025-də bloklar 6–25 iş günü davam edib.
+İsraf "ilin sonunda hesabatda" yox, **3-cü gündə** tapılır; 2025-də bloklar 3–25 iş günü davam edib (ən qısası 3 gün, orta etibarlılıq; 3-cü gün qaydası onda 0 kVt·saat qənaət edir).
 Yenilik: (a) baza özü israfı "normal" öyrənməsin deyə robust (gün səviyyəsində təmizlənən) fit;
 (b) üç müstəqil yoxlama (model, oxşar-temperaturlu günlər, EDA) eyni kVt·saatı verir; (c) hər xəbərdarlıq
 rəsmi "günün hissəsi" ilə və insan sayının normal olduğunu göstərən sübutla gəlir; (d) sabit (hadisəsiz) fərq
@@ -30,13 +30,13 @@ aşkarlama gecikməsini ölçür (reports/early_warning_replay.md); nəticə gə
 ## Slaydlar
 | # | Mövzu | Məzmun (qısa) | Sübut mənbəyi |
 |---|---|---|---|
-| 1 | Problem | 7 israf bloku, hamısı iş günü iş saatlarında, +14…+30 %; ən böyüyü 23 iyun–16 iyul, 23.1 MVt·saat (çiller). Gecə/axşam/həftəsonu sakit. | `findings.xlsx` |
-| 2 | Sübut | Faktiki vs baza qrafiki; insan sayı normal (1117 vs 1120) → insan izah etmir; 3 müstəqil üsul 0.9–1.3 qat daxilində; model: CV(RMSE) 15 %, NMBE −2 % (ASHRAE 14 hədləri 30 %/±10 %). | `reports/model_performance.md`, `eda_report.md` |
+| 1 | Problem | 7 israf bloku, hamısı iş günü iş saatlarında, +15…+29 %; ən böyüyü 23 iyun–16 iyul, 23.1 MVt·saat (çiller). Gecə, axşam və həftəsonu üzrə israf HADİSƏSİ yoxdur; yalnız sabit struktur fərq var (qeyri-iş günü 44 vs 37 kVt·saat/saat, ayrıca BMS təqvim tövsiyəsi). | `findings.xlsx` |
+| 2 | Sübut | Faktiki vs baza qrafiki; insan sayı normal (1117 vs 1120) → insan izah etmir; 3 müstəqil üsul 0.9–1.3 qat daxilində; model (israfsız saatlarda, ay-ay çarpaz yoxlama): CV(RMSE) 15.0 %, NMBE −2.0 % (ASHRAE 14 hədləri 30 %/±10 %); BÜTÜN saatlarda 25.7 % / +5.5 % — fərq israfın özüdür. | `reports/model_performance.md`, `eda_report.md` |
 | 3 | İdeya | Israf gözətçisi (yuxarıda): 3 gün vs 3–4 həftə. Yenilik: robust baza, 3 yoxlama, sübutlu xəbərdarlıq, struktur ≠ hadisə. | bu sənəd |
-| 4 | Prototip | Canlı: yeni fayl → 8–14 s → tapıntılar → drill-down → qənaət → XLSX. | `reports/demo_script.md` |
+| 4 | Prototip | Canlı: yeni fayl → 20 s-dən az → tapıntılar → drill-down → qənaət → XLSX. | `reports/demo_script.md` |
 | 5 | Qənaət | Cədvəl yuxarıda; fərziyyələr açıq; AZN tarifi mənbə ilə. | `summary`, `assumptions_text` |
-| 6 | Tətbiq | Yalnız saatlıq sayğac + temperatur lazımdır (insan sayı ixtiyari); 16 fayl formatı sınaqdan keçib; bir əmr; digər dövlət binaları üçün eyni kod. | `tests/test_e2e_unseen.py` |
-| 7 | Məhdudiyyətlər | Səbəb sayğacdan sübut olunmur (fərziyyə); ilin çox hissəsini tutan israf "normal" öyrənilir; qısa fayllarda rəqəm aşağı hədddir; ən aşağı aşkarlanan +12–17 %; gizli sınaqda 93 % tapılma, 90 % kVt·saat bonusu (rəsmi cədvəl yoxlaması deyil, özümüzün süni sınağı). | `reports/validation_report.md`, `known_limitations.md` |
+| 6 | Tətbiq | Yalnız saatlıq sayğac + temperatur lazımdır (insan sayı ixtiyari); 14 fərqli fayl formatı variantı sınaqdan keçib; bir əmr; digər dövlət binaları üçün eyni kod. | `tests/test_e2e_unseen.py` |
+| 7 | Məhdudiyyətlər | Səbəb sayğacdan sübut olunmur (fərziyyə); ilin çox hissəsini tutan israf "normal" öyrənilir; qısa fayllarda rəqəm aşağı hədddir; ən aşağı aşkarlanan +12–17 %; özümüzün görünməmiş süni sınağında (60 hadisə, bir kor raund, ±8 bal dəyişkənlik) təxminən 90 % tapılma və kVt·saat uyğunluğu — rəsmi yoxlama deyil. | `reports/validation_report.md`, `known_limitations.md` |
 
 ## Açıq məsələlər (Sənan)
 - Tarif 0.125 AZN/kVt·saat: kateqoriyanı və mənbəni təsdiqləyin (`src/pipeline/config.py`).
