@@ -32,7 +32,7 @@ Nümayiş günü rəqəmlər dəyişə bilər (yeni verilənlər, yeni model) �
 
 ## Suallara hazır cavablar (yalnız yoxlanmış faktlar)
 - **Tarif 0,125 AZN/kVt·saat:** Tarif Şurasının qeyri-əhali "digər istehlakçılar" qiyməti (`src/pipeline/config.py`-də mənbə var). **Sənan təqdimatdan əvvəl kateqoriyanı təsdiq etməlidir.**
-- **Qısa fayl niyə az tapır?** Baza modeli yalnız həmin 3 ayda öyrədilir; israf dövrü verilənlərin böyük hissəsidirsə, baza onu qismən "normal" öyrənir. Tam fayldakı Aprel–May israfı (13 207 kVt·saat) qısa faylda 934 kVt·saat kimi görünür. Bunu gizlətməyin; qısa fayl üzrə rəqəmlər aşağı hədd kimi təqdim olunur.
+- **Qısa fayl niyə az tapır?** Müşahidə: tam fayldakı Aprel–May israfı (13 207 kVt·saat) qısa faylda yalnız 934 kVt·saat kimi görünür. Səbəb yoxlanılmayıb; ehtimal — baza modeli yalnız 3 ayda öyrədilir və israf həmin dövrün böyük hissəsidir (bu, fərziyyədir, QA/ml təsdiq etməyib). Bunu gizlətməyin; qısa fayl üzrə rəqəmlər aşağı hədd kimi təqdim olunur.
 - **İnternet lazımdırmı?** Xeyr; şəbəkəsiz mühitdə yoxlanılıb, bütün resurslar lokaldır.
 - **Qrafik/cədvəl real sətir klikinə cavab verirmi?** Cədvəldə sətir seçimi avtomatik testlə yoxlanıb; canlıdan əvvəl bir dəfə əl ilə klikləyib baxın.
 
