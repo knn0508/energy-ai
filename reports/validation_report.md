@@ -125,3 +125,25 @@ harness over-states performance; the held-out figure is the one to quote.
 Fixed per-type recall on held-out: non-workday 10/10, evening 9/10, early 8/10, work-hour % 6/10,
 all-day 5/10, night 4/10.
 Reproduce: `python -m scripts.synth.holdout ... --seeds 100 101 102 103 104 105 106 107 108 109` (seeds 100–109 are not shared with anomaly).
+
+### 6.2 Blind round on fresh seeds (10 seeds × 6 events), v4 vs v5
+Seeds were generated after v4/v5 were written and never shared with the anomaly author; results are
+aggregates only. v4 = main @ 0fffe3d, v5 = agent/anomaly @ c45c46a (merged as ffa0bcc); each run in a
+throwaway worktree, same harness, same files.
+
+| | v4 | v5 |
+|---|---|---|
+| detected (of 60) | 50 (83 %) | **56 (93 %)** |
+| kWh bonus (±30 %) | 47 (78 %) | **54 (90 %)** |
+| false-positive rows | 9 | 9 (1 pure FP, 8 wrong-day-part pieces) |
+
+Per type, detected/bonus (10 events each), v4 → v5: night 6/5 → 10/10 · early 9/9 → 10/10 · all-day 8/6 → 9/7 ·
+evening 10/10 → 10/10 · non-workday 10/10 → 10/10 · work-hour % 7/7 → 7/7.
+
+Regression checks on v5: fixed 7-scenario harness 7/7 detected + 7/7 kWh bonus (combined and one-file-per-scenario);
+real 2025 file → official table and detail sheet identical to v4 (7 rows).
+Seed-to-seed spread: v4 scored 75 % on the first private set and 83 % on this one, so differences below ≈ ±8 points are noise.
+
+### 6.3 End-to-end unseen formats on main (v4)
+`python -m pytest -q -m slow tests/test_e2e_unseen.py` → 16 passed in 142 s (main @ 0fffe3d).
+Fast suite after merging v5: `python -m pytest -q -m "not slow"` → 166 passed, 1 skipped, 16 deselected in 71.5 s.
