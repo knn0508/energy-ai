@@ -48,6 +48,23 @@ python run_pipeline.py --input <yeni_fayl.xlsx|csv> --output findings.xlsx --rep
 streamlit run app.py
 ```
 
+#### Dəqiq versiyalar və oflayn quraşdırma / Exact versions and offline install
+- **AZ:** `requirements.lock` — test edilmiş dəqiq paket versiyaları (`requirements.txt` isə yalnız aralıqları verir).
+  İnternet varsa: `pip install -r requirements.lock`.
+  İnternetsiz məkan üçün əvvəlcədən (internetli maşında) `scripts/make_wheelhouse.sh` işlədin: `requirements.lock`
+  üçün bütün wheel-ləri `wheels/` qovluğuna yükləyir (USB-yə köçürün). Orkestratorun yoxladığı: 47 wheel, 170 MB,
+  Python 3.12, Linux — hədəf maşında eyni OS/arxitektura və Python 3.12 olmalıdır. Hədəf maşında:
+- **EN:** `requirements.lock` pins the exact tested package versions (`requirements.txt` only gives ranges).
+  Online: `pip install -r requirements.lock`. For a venue without reliable Wi-Fi, run `scripts/make_wheelhouse.sh`
+  beforehand on an online machine: it downloads every wheel for `requirements.lock` into `wheels/` (copy to a USB
+  stick). Verified by the orchestrator: 47 wheels, 170 MB, Python 3.12, Linux — the target machine needs the same
+  OS/architecture and Python 3.12. On the target machine:
+```bash
+python3 -m venv .venv && source .venv/bin/activate && pip install --no-index --find-links wheels -r requirements.lock
+```
+Orkestratorun oflayn quraşdırma yoxlaması / orchestrator's offline-install check: pipeline 7,2 s, 166 sürətli test keçdi /
+166 fast tests passed (mənim ölçmələrim deyil / not my own measurements).
+
 ### 2. Gözlənilən müddət / Expected runtime
 Ölçülüb / measured (2025 faylı, 8 760 saat, WSL2, 20 nüvə, Python 3.12.3; 3 təkrar):
 
