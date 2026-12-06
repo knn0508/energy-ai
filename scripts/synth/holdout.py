@@ -61,13 +61,14 @@ def make_holdout(input_path, clean_days_path, out_path, seed: int, k: int = 6, m
     first, last = g.ts.min().normalize(), g.ts.max().normalize()
     blocked: set[pd.Timestamp] = set()
     total = pd.Series(0.0, index=g.energy.index)
-    events = []
+    events, skipped = [], []
     types = list(rng.permutation(list(TYPES)))
     types = (types * (k // len(types) + 1))[:k]
     for typ in types:
         dp, (lo, hi), mag_fn, unit = TYPES[typ]
-        for _ in range(max_tries):
-            L = int(rng.integers(lo, hi + 1))
+        for attempt in range(max_tries):
+            # after half the tries, fall back to the shortest allowed duration (tight calendars)
+            L = int(rng.integers(lo, hi + 1)) if attempt < max_tries // 2 else lo
             start = first + pd.Timedelta(days=int(rng.integers(0, (last - first).days - L)))
             span = list(pd.date_range(start, periods=L + 1 if typ == "night" else L, freq="D"))
             pad = pd.date_range(start - pd.Timedelta(days=GAP_DAYS), span[-1] + pd.Timedelta(days=GAP_DAYS), freq="D")
@@ -87,10 +88,10 @@ def make_holdout(input_path, clean_days_path, out_path, seed: int, k: int = 6, m
             blocked.update(pad)
             break
         else:
-            raise RuntimeError(f"seed {seed}: no clean window found for {typ}")
+            skipped.append(typ)   # no clean window left for this type: record, don't crash the batch
     out = write_grid(g, g.energy + total, out_path)
     truth = {"source": str(input_path), "output": str(out), "seed": seed, "kind": "holdout",
-             "total_injected_kwh": round(float(total.sum()), 1), "events": events}
+             "total_injected_kwh": round(float(total.sum()), 1), "events": events, "skipped_types": skipped}
     Path(out).with_suffix(".truth.json").write_text(json.dumps(truth, ensure_ascii=False, indent=2))
     return truth
 
@@ -112,6 +113,8 @@ def main(argv=None):
     agg = {"events": 0, "detected": 0, "bonus": 0, "fp": 0}
     for s in a.seeds:
         t = make_holdout(a.input, a.clean_days, out_dir / f"holdout_s{s}.xlsx", s, a.k)
+        if t["skipped_types"]:
+            print(f"   (seed {s}: no clean window for {t['skipped_types']} — skipped)")
         print(f"── seed {s}: " + ", ".join(f"{e['name']} {e['start'][:10]}..{e['end'][:10]} {e['kwh']:.0f}" for e in t["events"]))
         if a.no_run:
             continue
