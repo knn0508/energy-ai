@@ -20,8 +20,11 @@ DEFAULT_CONFIG: dict = {
     "min_hi_segments": 2,    # recurring pattern needs ≥ 2 strongly elevated segments …
     "z_single": 5.0,         # … or one segment this extreme (isolated episode)
     "min_run_rel": 0.05,     # run mean excess / run mean baseline
-    "min_kwh_frac": 0.0005,  # run kWh ≥ this share of total metered energy …
-    "min_kwh_abs": 50.0,     # … and ≥ this many kWh
+    "run_min_z": 4.0,        # run significance: Σ excess / √Σ noise² (two segments at z=3 → 4.2)
+    "min_kwh_abs": 50.0,     # absolute floor (kWh)
+    "min_rate_frac": 0.06,   # run mean excess (kWh/h) ≥ this × building mean hourly load (data-derived)
+    "allday_min_off_share": 0.3,  # share of an all-day event's kWh that must lie OUTSIDE work hours
+    "min_kwh_frac": 0.0005,  # runs below this share of total metered energy are 'small': confidence ≤ orta
     "max_gap_days": {"default": 7.0, C.DP_NONWORKDAY: 16.0},  # calendar gap that breaks a run
     # ── change-point split inside a run (two problems back to back)
     "cp_min_segments": 2,
@@ -38,6 +41,7 @@ DEFAULT_CONFIG: dict = {
     "allday_day_min_hi": 2,
     "allday_min_days": 2,
     "allday_off_min_rel": 0.15,
+    "allday_max_gap_days": 3,   # normal non-working days that may separate two elevated workdays
     "allday_min_overlap": 0.5,
     # ── rule detector: non-working days vs unoccupied workday nights nearby
     "offhours_rule": True,

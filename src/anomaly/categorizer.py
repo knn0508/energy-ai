@@ -16,7 +16,7 @@ def day_part_of(ev: Event) -> str:
 def confidence(ev: Event) -> str:
     if ev.structural:
         return C.CONF_STRUCTURAL
-    if ev.source == "model" and ev.n_hi >= 3 and ev.z_max >= 5:
+    if ev.source == "model" and ev.n_hi >= 3 and ev.z_max >= 5 and not ev.small:
         return C.CONF_HIGH
     if ev.source == "rule" or ev.n_hi < 2:
         return C.CONF_LOW

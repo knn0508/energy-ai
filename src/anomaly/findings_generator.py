@@ -67,7 +67,10 @@ def _evidence(ev: Event, hrs: pd.DataFrame, dp: str, occ_ref: float | None,
 def build_events(pred_df: pd.DataFrame, cfg: dict) -> tuple[pd.DataFrame, pd.DataFrame, list[Event]]:
     h, seg = detect_segments(pred_df, cfg)
     total = float(h[C.ENERGY].sum(skipna=True))
-    events = dedupe(allday_days(merge_all_day(aggregate(seg, cfg, total), cfg, seg), seg, cfg, total))
+    mean_load = float(h[C.ENERGY].mean(skipna=True)) if len(h) else 0.0
+    allday, used = allday_days(seg, cfg, total, mean_load)
+    rest = seg[~seg["seg"].isin(used)] if used else seg   # same segment ids for model and rule rows
+    events = dedupe(merge_all_day(aggregate(rest, cfg, total, mean_load), cfg, seg) + allday)
     return h, seg, sorted(events, key=lambda e: -e.kwh)
 
 
