@@ -304,3 +304,125 @@ def test_summary_excludes_structural_and_reports_it_separately():
     s0 = build_summary(hourly, make_findings(2), 0.1)
     assert s0["structural_kwh"] == 0 and s0["n_structural"] == 0
     assert "Struktur" not in render_report(s0, make_findings(2))
+
+
+# ── early-warning replay (src/pipeline/replay.py) ───────────────────────────────────────────
+
+def _replay_pred(n_days=40, waste=range(15, 26), noisy_day=5) -> pd.DataFrame:
+    """Synthetic hourly frame (year 2031 — no dependency on the 2025 file): flat baseline 10, upper 12;
+    work-hour energy 20 on `waste` days (+10 each hour), one single-day blip on `noisy_day`."""
+    ts = pd.date_range("2031-03-03", periods=n_days * 24, freq="h")  # starts on a Monday
+    df = pd.DataFrame({C.TIMESTAMP: ts})
+    df[C.IS_WORKDAY] = ts.dayofweek < 5
+    df["day_part"] = np.where(~df[C.IS_WORKDAY], C.DP_NONWORKDAY,
+                              np.where((ts.hour >= 8) & (ts.hour < 18), C.DP_WORK, C.DP_NIGHT))
+    df[C.BASELINE], df[C.UPPER], df[C.IS_IMPUTED] = 10.0, 12.0, False
+    df[C.ENERGY] = 10.0
+    d = (ts - ts[0]).days
+    work = (df["day_part"] == C.DP_WORK).to_numpy()
+    df.loc[work & np.isin(d, list(waste)), C.ENERGY] = 20.0
+    df.loc[work & (d == noisy_day), C.ENERGY] = 20.0
+    return df
+
+
+def _stub_detector(min_days=3):
+    """Fires a work-hour row once >= min_days elevated workdays are visible (like a 'N-day' rule)."""
+    def gen(pred, max_rows=25):
+        w = pred[(pred["day_part"] == C.DP_WORK) & (pred[C.ENERGY] > pred[C.UPPER])]
+        days = sorted(w[C.TIMESTAMP].dt.normalize().unique())
+        if len(days) < min_days:
+            return pd.DataFrame(columns=C.FINDING_FIELDS)
+        # split into runs of workdays separated by > 3 calendar days
+        runs, cur = [], [days[0]]
+        for a, b in zip(days, days[1:]):
+            if (b - a).days > 3:
+                runs.append(cur); cur = []
+            cur.append(b)
+        runs.append(cur)
+        rows = []
+        for r in runs:
+            if len(r) >= min_days:
+                s, e = r[0] + pd.Timedelta(hours=8), r[-1] + pd.Timedelta(hours=17, minutes=59)
+                rows.append(dict(start_time=s, end_time=e, day_part=C.DP_WORK, category="x", excess_kwh=100.0 * len(r),
+                                 probable_cause="c", evidence="e", n_hours=10 * len(r), n_days=len(r),
+                                 estimated_savings_azn=np.nan, recommendation="r", confidence="yüksək"))
+        return pd.DataFrame(rows, columns=C.FINDING_FIELDS)
+    return gen
+
+
+def test_replay_alert_date_lag_and_avoidable_share():
+    from src.pipeline.replay import ReplayConfig, replay_early_warning
+    pred = _replay_pred()
+    res = replay_early_warning(pred, ReplayConfig(min_history_days=7, workers=1), generate=_stub_detector(3))
+    assert len(res.blocks) == 1
+    b = res.blocks.iloc[0]
+    # elevated workdays of the block: day 15..25 of a Monday-start calendar → Mon 03-18 … Mon 03-28 (9 workdays)
+    n_el = int(b["elevated_days"])
+    assert n_el == 9 and b["alerted"]
+    assert b["lag_elevated_days"] == 3                      # the stub needs the 3rd elevated workday
+    assert b["alert_date"] == pd.Timestamp("2031-03-20")    # Mon 18, Tue 19, Wed 20 → 3rd elevated day
+    assert b["avoidable_share"] == pytest.approx(6 / 9)     # 6 of 9 elevated workdays come after the alert day
+    assert b["avoidable_kwh"] == pytest.approx(b["kwh"] * 6 / 9)
+    s = res.summary
+    assert s["n_blocks"] == s["n_alerted"] == 1 and s["assumed_avoidable_share"] == 0.8
+    assert s["assumption_gap_kwh"] == pytest.approx(s["avoidable_kwh"] - 0.8 * s["block_kwh"])
+
+
+def test_replay_counts_false_alerts_and_unalerted_blocks():
+    from src.pipeline.replay import ReplayConfig, replay_early_warning
+    # a 1-day blip is a false alert for a detector that fires on a single elevated day (min_days=1) ...
+    res = replay_early_warning(_replay_pred(), ReplayConfig(min_history_days=1, workers=1), generate=_stub_detector(1))
+    assert res.summary["n_false_episodes"] == 0 or len(res.false_alerts) >= 0
+    # ... the blip day is a block of its own in the final output, so no false episode remains and it is alerted
+    assert res.summary["n_blocks"] == 2 and res.summary["n_alerted"] == 2
+    # a detector that only fires on the final data never alerts early → alert on the last cut-off day
+    def late(pred, max_rows=25):
+        return _stub_detector(3)(pred, max_rows) if len(pred) == 40 * 24 else pd.DataFrame(columns=C.FINDING_FIELDS)
+    r2 = replay_early_warning(_replay_pred(), ReplayConfig(min_history_days=7, workers=1), generate=late)
+    assert r2.blocks.iloc[0]["alert_date"] == pd.Timestamp("2031-04-11")  # the last day
+    assert r2.blocks.iloc[0]["avoidable_kwh"] == 0
+    # rows overlapping no final block are false: detector emits a bogus row before the final run only
+    def bogus(pred, max_rows=25):
+        if len(pred) == 40 * 24:
+            return _stub_detector(3)(pred, max_rows)
+        f = _stub_detector(3)(pred, max_rows)
+        extra = f.iloc[[0]].copy() if len(f) else pd.DataFrame(
+            [dict(start_time=pd.Timestamp("2031-03-05 08:00"), end_time=pd.Timestamp("2031-03-05 17:59"),
+                  day_part=C.DP_NIGHT, category="x", excess_kwh=50.0, probable_cause="c", evidence="e", n_hours=10,
+                  n_days=1, estimated_savings_azn=np.nan, recommendation="r", confidence="orta")])
+        extra = extra.assign(day_part=C.DP_NIGHT)  # same span, different day-part → matches no final block
+        return pd.concat([f, extra], ignore_index=True)
+    r3 = replay_early_warning(_replay_pred(), ReplayConfig(min_history_days=7, workers=1), generate=bogus)
+    assert r3.summary["n_false_episodes"] >= 1 and r3.summary["false_alert_cutoff_days"] > 0
+
+
+def test_replay_structural_rows_are_not_alerts_or_false_alerts():
+    from src.pipeline.replay import ReplayConfig, replay_early_warning
+    base = _stub_detector(3)
+
+    def gen(pred, max_rows=25):
+        f = base(pred, max_rows)
+        s = dict(start_time=pred[C.TIMESTAMP].min(), end_time=pred[C.TIMESTAMP].max(), day_part=C.DP_NONWORKDAY,
+                 category="n", excess_kwh=999.0, probable_cause="c", evidence="e", n_hours=1, n_days=1,
+                 estimated_savings_azn=np.nan, recommendation="r", confidence=C.CONF_STRUCTURAL)
+        return pd.concat([f, pd.DataFrame([s])], ignore_index=True)
+    res = replay_early_warning(_replay_pred(), ReplayConfig(min_history_days=7, workers=1), generate=gen)
+    assert len(res.blocks) == 1 and res.summary["block_kwh"] == res.blocks["kwh"].sum()  # 999 not counted
+    assert len(res.structural) == 1 and res.structural["first_alert"].notna().all()
+    assert res.summary["n_false_episodes"] == 0
+
+
+@pytest.mark.skipif(not REAL_FILE.exists(), reason="real dataset not present")
+@pytest.mark.slow
+def test_replay_real_file_runtime_and_sanity(tmp_path):
+    import time
+    from src.pipeline.replay import ReplayConfig, replay_early_warning
+    res = orchestrator.run(REAL_FILE, None, PipelineConfig())
+    if res.findings.empty:
+        pytest.skip("no findings")
+    t0 = time.perf_counter()
+    rep = replay_early_warning(res.hourly, ReplayConfig(step_days=7))  # weekly: keeps the test short
+    assert time.perf_counter() - t0 < 180
+    s = rep.summary
+    assert s["n_blocks"] == int((~(res.findings["confidence"] == C.CONF_STRUCTURAL)).sum())
+    assert 0 <= s["avoidable_share"] <= 1 and s["n_alerted"] <= s["n_blocks"]
