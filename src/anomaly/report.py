@@ -96,15 +96,25 @@ def main(path: Path = DEFAULT_INPUT) -> None:
          "(one workday 08–17, one night 23–04, one weekend/holiday block …). Single hourly flags are never reported.",
          "3. **Noise** per day part = robust MAD of day-to-day *differences* of segment mean residuals / √2 "
          "(insensitive to multi-week blocks), scaled by √(typical hours / segment hours).",
-         "4. **Runs** (hysteresis): start/continue on z ≥ 1.5, ≥ 1 weak positive segment may be bridged, "
-         "then trimmed to the first/last segment with z ≥ 3 and ≥ 5 % above baseline → tight window. "
-         "Accepted if ≥ 2 strong segments (or one with z ≥ 5), ≥ 5 % mean excess, ≥ 0.05 % of total energy.",
-         "5. **kWh** = signed Σ(actual − reference) over the run's valid hours (negatives included, not inflated).",
-         "6. **Day part**: the run's own part; ≥ 3 different parts overlapping in time → `bütün gün`.",
-         "7. **Rule detector (model-independent)**: non-working-day hours vs the median of measured workday-night "
-         "hours within ±7 days (both unoccupied). A model fitted on the whole period absorbs a waste that lasts "
-         "all season; this rule cannot. Reported with low confidence.",
-         "8. Same day part + ≥ 50 % overlap → keep the larger row only (no double counting). Rank by kWh, ≤ 25 rows.",
+         "4. **Runs** (hysteresis): start/continue on z ≥ 1.5 (a single weak positive segment may be bridged), "
+         "trimmed to the first/last segment with z ≥ 3 and ≥ 5 % above baseline → tight window. A sharp level "
+         "step inside a run (t ≥ 10, step ≥ 50 %) splits it into two problems.",
+         "5. **Acceptance = statistical significance, not size relative to the year**: run z = Σ excess / √Σ σ² "
+         "≥ 4, ≥ 2 strong segments (or one with z ≥ 5), ≥ 5 % mean excess, and a practical floor on the mean "
+         "excess rate (≥ 6 % of the building's mean hourly load, data-derived). Runs smaller than 0.05 % of total "
+         "energy are kept but their confidence is capped at `orta`.",
+         "6. **kWh** = signed Σ(actual − reference) over the run's valid hours (negatives included, not inflated).",
+         "7. **All-day (`bütün gün`)** is detected per calendar day *before* the part-level step: a workday counts "
+         "when ≥ 2 distinct off-hour parts (night / early / evening) are ≥ 15 % above baseline and the work part "
+         "is not below baseline (its noise is ~10× larger); normal days off between elevated workdays do not break "
+         "the event; ≥ 30 % of its kWh must lie outside work hours. Its segments leave the part-level pool, so a "
+         "neighbouring work-hour block cannot absorb them.",
+         "8. **Rule detector (model-independent)**: non-working-day hours vs the median of measured workday-night "
+         "hours within ±7 days (both unoccupied; flagged nights excluded). A model fitted on the whole period absorbs "
+         "a constant offset; this rule cannot. A rule run covering ≥ 50 % of the period has no event edges → ONE row "
+         "with confidence `struktur` (a recommendation, not an event: excluded from the official table and headline "
+         "savings by the pipeline); rule runs touching it are its ragged edge.",
+         "9. Same day part + ≥ 50 % overlap → keep one row (model beats rule); rank by kWh; ≤ 25 non-struktur rows.",
          "", "Noise scale σ (kWh/h, typical segment): " + ", ".join(f"{s}/{d} {v}" for (s, d), v in sig.items()),
          "", f"## Findings on `{path.name}` — {len(f)} rows, Σ {f.excess_kwh.sum():,.0f} kWh "
              f"({f.excess_kwh.sum() / total:.1%} of {total:,.0f} kWh)", "",
@@ -130,6 +140,11 @@ def main(path: Path = DEFAULT_INPUT) -> None:
           "model events are excluded from its kWh (no double counting).",
           "- Work-hour blocks show the expected temperature signature (cooling in summer, heating in winter, "
           "AHU/simultaneous heat-cool at 13–18 °C), which drives the cause wording; the meter cannot prove the cause.",
+          "- Known limits (measured on synthetic injections, QA harness): work-hour excess of ~12–17 % is close to "
+          "the day-to-day noise of that day part (σ ≈ 11 kWh/h on ≈ 340) and may be missed or under-sized; a block "
+          "whose own days sit in the same-temperature reference pool (e.g. a second July block) is partly absorbed "
+          "by the baseline (ml and similar-day references alike). A weekend-only all-day event is labelled "
+          "`qeyri-iş günü`.",
           "- Thresholds live in `src/anomaly/domain_rules.py::DEFAULT_CONFIG` and can be overridden through the "
           "pipeline config `rule_thresholds`."]
     REPORT.write_text("\n".join(L) + "\n", encoding="utf-8")
