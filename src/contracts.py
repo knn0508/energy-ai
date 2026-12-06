@@ -19,7 +19,7 @@ COLUMN_ALIASES: dict[str, list[str]] = {
     "hour": ["saat", "hour", "time", "vaxt"],
     "datetime": ["datetime", "timestamp", "tarix və saat", "date_time"],
     ENERGY: ["elektrik", "kvt", "kwh", "sərfiyyat", "istehlak", "energy", "consumption", "load",
-                "power", "güc", "aktiv", "demand", "kw", "mwh", "mvt"],  # power/MW headers: loader converts units
+                "power", "güc", "enerji", "demand", "kw", "mwh", "mvt"],  # power/MW headers: loader converts units
     TEMP: ["temperatur", "temp", "°c", "hava"],
     OCCUPANCY: ["işçi", "istifadəçi", "nəfər", "occupancy", "people", "persons", "doluluq"],
     "day_type": ["iş / qeyri-iş günü", "iş günü", "workday", "day type", "day_type"],

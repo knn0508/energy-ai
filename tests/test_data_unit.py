@@ -400,3 +400,30 @@ def test_validator_reports_load_notes(tmp_path):
 
 def test_preprocess_keeps_attrs(real_df):
     assert preprocess(real_df).attrs["source_columns"] == real_df.attrs["source_columns"]
+
+
+# ── regression: power/demand-style energy headers (aliases added 2026-12-06)
+@pytest.mark.parametrize("header,factor", [
+    ("Power (kW)", 1), ("Active power (kW)", 1), ("Aktiv güc (kVt)", 1), ("Güc, kVt", 1),
+    ("Demand (MW)", 1000), ("Demand MW", 1000), ("Elektrik yükü (MVt)", 1000), ("Energy meter (kWh)", 1),
+])
+def test_power_demand_headers_map_with_units(tmp_path, header, factor):
+    ts, e, t = _hourly_frame(48)
+    df = pd.DataFrame({"Date": ts.strftime("%Y-%m-%d"), "Hour": ts.strftime("%H:%M"),
+                       header: e / factor, "Temperature": t})
+    d = load_dataset(_write_csv(df, tmp_path / "p.csv", sep=","))
+    assert d.attrs["source_columns"][ENERGY] == header
+    np.testing.assert_allclose(d[ENERGY], e, rtol=1e-9)
+    np.testing.assert_allclose(d[TEMP], t)
+
+
+def test_new_aliases_do_not_steal_other_columns(tmp_path):
+    """'aktiv'/'kw'/'power' must not pull temperature or occupancy columns into energy."""
+    ts, e, t = _hourly_frame(48)
+    df = pd.DataFrame({"Tarix": ts.strftime("%Y-%m-%d"), "Saat": ts.strftime("%H:%M"),
+                       "Load (kWh)": e, "Xarici temperatur": t, "Aktiv işçi sayı": 700})
+    d = load_dataset(_write_csv(df, tmp_path / "s.csv", sep=","))
+    assert d.attrs["source_columns"][ENERGY] == "Load (kWh)"
+    assert d.attrs["source_columns"][OCCUPANCY] == "Aktiv işçi sayı"
+    np.testing.assert_allclose(d[ENERGY], e)
+    assert (d[OCCUPANCY] == 700).all()
