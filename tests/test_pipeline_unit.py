@@ -308,7 +308,7 @@ def test_summary_excludes_structural_and_reports_it_separately():
 
 # ── early-warning replay (src/pipeline/replay.py) ───────────────────────────────────────────
 
-def _replay_pred(n_days=40, waste=range(15, 26), noisy_day=5) -> pd.DataFrame:
+def _replay_pred(n_days=40, waste=range(15, 26), noisy_day=2) -> pd.DataFrame:
     """Synthetic hourly frame (year 2031 — no dependency on the 2025 file): flat baseline 10, upper 12;
     work-hour energy 20 on `waste` days (+10 each hour), one single-day blip on `noisy_day`."""
     ts = pd.date_range("2031-03-03", periods=n_days * 24, freq="h")  # starts on a Monday
@@ -364,16 +364,18 @@ def test_replay_alert_date_lag_and_avoidable_share():
     assert b["avoidable_share"] == pytest.approx(6 / 9)     # 6 of 9 elevated workdays come after the alert day
     assert b["avoidable_kwh"] == pytest.approx(b["kwh"] * 6 / 9)
     s = res.summary
-    assert s["n_blocks"] == s["n_alerted"] == 1 and s["assumed_avoidable_share"] == 0.8
-    assert s["assumption_gap_kwh"] == pytest.approx(s["avoidable_kwh"] - 0.8 * s["block_kwh"])
+    assert s["n_blocks"] == s["n_alerted"] == 1
+    # slide formula: kWh x (1 - 3 / block workdays) = 6/9 here, and the stub really alerts on day 3 → gap 0
+    assert s["assumed_avoidable_share"] == pytest.approx(6 / 9, abs=1e-4)
+    assert s["assumption_gap_kwh"] == pytest.approx(0, abs=0.1)
 
 
 def test_replay_counts_false_alerts_and_unalerted_blocks():
     from src.pipeline.replay import ReplayConfig, replay_early_warning
     # a 1-day blip is a false alert for a detector that fires on a single elevated day (min_days=1) ...
     res = replay_early_warning(_replay_pred(), ReplayConfig(min_history_days=1, workers=1), generate=_stub_detector(1))
-    assert res.summary["n_false_episodes"] == 0 or len(res.false_alerts) >= 0
-    # ... the blip day is a block of its own in the final output, so no false episode remains and it is alerted
+    # ... the blip day is a block of its own in the final output, so it is alerted, not false
+    assert res.summary["n_false_episodes"] == 0
     assert res.summary["n_blocks"] == 2 and res.summary["n_alerted"] == 2
     # a detector that only fires on the final data never alerts early → alert on the last cut-off day
     def late(pred, max_rows=25):
@@ -404,7 +406,9 @@ def test_replay_structural_rows_are_not_alerts_or_false_alerts():
         f = base(pred, max_rows)
         s = dict(start_time=pred[C.TIMESTAMP].min(), end_time=pred[C.TIMESTAMP].max(), day_part=C.DP_NONWORKDAY,
                  category="n", excess_kwh=999.0, probable_cause="c", evidence="e", n_hours=1, n_days=1,
-                 estimated_savings_azn=np.nan, recommendation="r", confidence=C.CONF_STRUCTURAL)
+                 estimated_savings_azn=np.nan, recommendation="r",
+                 # early versions are not yet recognised as structural (as in the real detector)
+                 confidence=C.CONF_STRUCTURAL if len(pred) == 40 * 24 else "aşağı")
         return pd.concat([f, pd.DataFrame([s])], ignore_index=True)
     res = replay_early_warning(_replay_pred(), ReplayConfig(min_history_days=7, workers=1), generate=gen)
     assert len(res.blocks) == 1 and res.summary["block_kwh"] == res.blocks["kwh"].sum()  # 999 not counted

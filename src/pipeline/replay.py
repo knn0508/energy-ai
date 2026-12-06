@@ -14,7 +14,7 @@ Method
 3. For every cut-off day D (end of D, 23:59) the detector is re-run on `pred` restricted to
    timestamps <= end of D. A partial row "alerts" a final block when it overlaps the block in time and
    has the same day_part. The FIRST cut-off day that does so is the alert date of the block.
-4. Per block: lag in elevated workdays (elevated = share of block hours above `upper_kwh` >=
+4. Per block (the alert day itself, and `response_days` more, are not avoidable): lag in elevated workdays (elevated = share of block hours above `upper_kwh` >=
    `elevated_share`, counted from the block start through the alert day), and
    avoidable kWh = block kWh x (signed residual after the alert day / signed residual of the block).
 5. FALSE alerts = partial non-structural rows that overlap no final block, clustered into episodes.
@@ -35,8 +35,9 @@ import pandas as pd
 
 from src import contracts as C
 
-ASSUMED_ALERT_ELEVATED_DAY = 3     # the slide assumption being tested (orchestrator's wording)
-ASSUMED_AVOIDABLE_SHARE = 0.80
+# The slide assumption being tested (docs/SLAYD_PLANI.md): the alert comes on the 3rd elevated workday of a
+# block, so avoidable kWh = block kWh x (1 - 3 / block workdays), reported there as ~80 % of the waste.
+ASSUMED_ALERT_ELEVATED_DAY = 3
 
 
 @dataclass
@@ -44,6 +45,8 @@ class ReplayConfig:
     min_history_days: int = 7        # first cut-off is this many days after the first timestamp
     step_days: int = 1               # 1 = every day
     elevated_share: float = 0.5      # a day is "elevated" if >= this share of block hours exceed upper_kwh
+    response_days: int = 0           # days between the alert and the fix: waste on alert day + this many days
+                                     # is NOT avoidable (0 = fixed from the next day on)
     max_rows: int = C.MAX_FINDINGS
     workers: int | None = None       # None → min(8, cpu); 1 = serial
 
@@ -171,15 +174,16 @@ def replay_early_warning(pred: pd.DataFrame, config: ReplayConfig | None = None,
                    block_days=int(per_day.shape[0]), elevated_days=int(len(elevated)))
         if i in first_alert:
             alert_day = first_alert[i][0]
-            after = float(resid[m & (day > alert_day)].sum())
+            after = float(resid[m & (day > alert_day + pd.Timedelta(days=cfg.response_days))].sum())
             lag_el = int((elevated <= alert_day).sum())
             share = after / total_res if total_res > 0 else np.nan
             rec.update(alerted=True, alert_date=alert_day, alert_row_kwh=float(first_alert[i][1]["excess_kwh"]),
+                       alert_row_days=first_alert[i][1].get("n_days", np.nan),
                        lag_calendar_days=int((alert_day - pd.Timestamp(b.start_time).normalize()).days),
                        lag_elevated_days=lag_el, avoidable_share=share,
                        avoidable_kwh=float(b.excess_kwh) * share if np.isfinite(share) else np.nan)
         else:
-            rec.update(alerted=False, alert_date=pd.NaT, alert_row_kwh=np.nan, lag_calendar_days=np.nan,
+            rec.update(alerted=False, alert_date=pd.NaT, alert_row_kwh=np.nan, alert_row_days=np.nan, lag_calendar_days=np.nan,
                        lag_elevated_days=np.nan, avoidable_share=0.0, avoidable_kwh=0.0)
         out.append(rec)
     blocks = pd.DataFrame(out)
@@ -218,7 +222,8 @@ def _summarise(blocks: pd.DataFrame, false_alerts: pd.DataFrame, cutoffs: pd.Dat
     tot = float(blocks["kwh"].sum()) if n else 0.0
     avoid = float(blocks["avoidable_kwh"].fillna(0).sum()) if n else 0.0
     lag = al["lag_elevated_days"].dropna() if len(al) else pd.Series(dtype=float)
-    ass_kwh = ASSUMED_AVOIDABLE_SHARE * tot
+    k = ASSUMED_ALERT_ELEVATED_DAY
+    ass_kwh = float((blocks["kwh"] * (1 - k / blocks["block_days"].clip(lower=1)).clip(lower=0)).sum()) if n else 0.0
     return {
         "n_blocks": n, "n_alerted": int(len(al)),
         "n_cutoffs": int(len(cutoffs)), "step_days": cfg.step_days,
@@ -229,7 +234,7 @@ def _summarise(blocks: pd.DataFrame, false_alerts: pd.DataFrame, cutoffs: pd.Dat
         "lag_elevated_days_min": float(lag.min()) if len(lag) else np.nan,
         "lag_elevated_days_max": float(lag.max()) if len(lag) else np.nan,
         "assumed_alert_elevated_day": ASSUMED_ALERT_ELEVATED_DAY,
-        "assumed_avoidable_share": ASSUMED_AVOIDABLE_SHARE,
+        "assumed_avoidable_share": round(ass_kwh / tot, 4) if tot > 0 else np.nan,
         "assumed_avoidable_kwh": round(ass_kwh, 1),
         "assumption_gap_kwh": round(avoid - ass_kwh, 1),
         "n_false_episodes": int(len(false_alerts)),
@@ -237,3 +242,33 @@ def _summarise(blocks: pd.DataFrame, false_alerts: pd.DataFrame, cutoffs: pd.Dat
         "false_alert_cutoff_share": round(float((cutoffs["n_false_rows"] > 0).mean()), 4) if len(cutoffs) else 0.0,
         "false_episode_kwh": round(float(false_alerts["max_kwh"].sum()), 1) if len(false_alerts) else 0.0,
     }
+
+
+def main(argv=None) -> int:
+    """`python -m src.pipeline.replay --input <file> [--step 1] [--response-days 0] [--elevated-share 0.5]`"""
+    import argparse
+    import json
+
+    from src.pipeline.orchestrator import run
+
+    ap = argparse.ArgumentParser(description="Expanding-window early-warning replay (see module docstring).")
+    ap.add_argument("--input", "-i", required=True)
+    ap.add_argument("--step", type=int, default=1, help="cut-off every N days")
+    ap.add_argument("--response-days", type=int, default=0)
+    ap.add_argument("--elevated-share", type=float, default=0.5)
+    ap.add_argument("--workers", type=int, default=None)
+    a = ap.parse_args(argv)
+    res = run(a.input)
+    rep = replay_early_warning(res.hourly, ReplayConfig(step_days=a.step, response_days=a.response_days,
+                                                        elevated_share=a.elevated_share, workers=a.workers))
+    pd.set_option("display.width", 250, "display.max_columns", 30)
+    print(rep.blocks.sort_values("start_time").to_string(index=False))
+    print("\nfalse-alert episodes:\n", rep.false_alerts.to_string(index=False))
+    print("\nstructural (final):\n", rep.structural[[c for c in ("start_time", "end_time", "excess_kwh", "first_alert")
+                                                     if c in rep.structural]].to_string(index=False))
+    print("\n" + json.dumps(rep.summary, default=str, indent=1))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
