@@ -229,3 +229,12 @@ def test_allday_next_to_work_block_not_absorbed():
     f = generate_findings(df)
     match(f, "2025-04-07", "2025-04-30", C.DP_WORK, block)
     match(f, "2025-05-02", "2025-05-08", C.DP_ALLDAY, allday)
+
+
+def test_night_plateau_across_weekend_is_not_allday():
+    """Elevated nights only (incl. the Friday-23:00 stub) must stay one 'gecə' row."""
+    df = make_pred(days=100, seed=25)
+    true = inject(df, "2025-05-12", "2025-05-22", [0, 1, 2, 3, 4, 23], 35, workday=None)
+    f = generate_findings(df)
+    match(f, "2025-05-12", "2025-05-22", C.DP_NIGHT, true)
+    assert not (f.day_part == C.DP_ALLDAY).any()

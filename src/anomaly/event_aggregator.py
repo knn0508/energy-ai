@@ -276,7 +276,9 @@ def allday_days(seg: pd.DataFrame, cfg: dict, total_kwh: float = 0.0,
             wd = g["day_part"] != C.DP_NONWORKDAY
             off = wd & g["day_part"].isin([C.DP_NIGHT, C.DP_EARLY, C.DP_EVENING])
             work = g.loc[g["day_part"] == C.DP_WORK, "resid_mean"]
-            ok = int(big[off].sum()) >= cfg["allday_day_min_hi"] and bool((work > 0).any())
+            # DISTINCT off-hour day parts (a Friday 23:00 stub is a second night segment of the same day)
+            n_off = g.loc[off & big, "day_part"].nunique()
+            ok = n_off >= cfg["allday_day_min_hi"] and bool((work > 0).any())
         rows.append((day, ok, not nw, g["seg"].astype(int).tolist()))
 
     def build(segs: list[int]) -> Event:
