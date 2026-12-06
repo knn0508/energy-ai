@@ -19,13 +19,17 @@ tapıntı yox, BMS təqvim tövsiyəsi kimi ayrılır (saxta qənaət şişirtm�
 |---|---|---|
 | İsraf (2025, struktur xaric) | 77 970 kVt·saat = 6.5 % | pipeline `summary.waste_kwh` |
 | Pul qarşılığı | 9 746 AZN/il (0.125 AZN/kVt·saat) | tarif **təsdiq gözləyir** (Sənan) |
-| Gözətçi ilə qarşısı alınan | **62 524 kVt·saat (80 %) ≈ 7 815 AZN/il** | aşağıdakı fərziyyə |
+| Gözətçi ilə qarşısı alınan (mühafizəkar başlıq rəqəmi) | **≈ 62 500 kVt·saat (80 %) ≈ 7 800 AZN/il** | düstur: 3-cü gün xəbərdarlığı |
+| Real replay (7/7 blok 1–3-cü yüksək iş günündə tutulur, median 2) | 71 097 kVt·saat (91 %) — problem xəbərdarlıqdan sonrakı gün düzəlsə; 61 367 (79 %) — 2 gün gecikmə ilə; 55 144 (71 %) — 5 gün | `python -m src.pipeline.replay -i <fayl>`; QA/orkestrator təkrar edib |
 | Ayrıca struktur tövsiyə (qeyri-iş günü) | ≤ 16 554 kVt·saat/il | `summary.structural_kwh`, tapıntı deyil, qənaətə daxil deyil |
 
 Qarşısı alınan = Σ blokun kVt·saatı × (1 − 3 / blokun iş günü sayı). Fərziyyələr: (1) xəbərdarlıq blokun 3-cü
 yüksək iş günündə verilir; (2) problem həmin gün/ertəsi gün düzəldilir; (3) 2025 blokları gələn ildə oxşar sayda
-və uzunluqda təkrarlanır. **Yoxlanılmayıb:** "3-cü gün" fərziyyəsi — `pipeline` agenti real koddan istifadə edərək
-aşkarlama gecikməsini ölçür (reports/early_warning_replay.md); nəticə gələndə bu cədvəl yenilənir.
+və uzunluqda təkrarlanır. **Yoxlandı (reports/early_warning_replay.md):** real detektor 3-cü yox, 1–3-cü yüksək iş günündə xəbərdarlıq verir; yalançı xəbərdarlıq
+358 kəsim gününün 0,84 %-i (1 epizod). "≈ 80 %" rəqəmi xəbərdarlıqdan sonra ≈ 2 gün ərzində düzəliş olunduqda qorunur.
+**Dürüst qeydlər (slayd 7):** (a) baza bir dəfə bütün fayl üzərində öyrədilib → canlı rejimdə erkən xəbərdarlıq bundan pis ola bilər (ölçülməyib);
+(b) "həqiqi blok" detektorun öz çıxışıdır (dairəvilik); (c) 7 blok, 1 bina, 1 il — median 2 gün zəmanət deyil;
+(d) sabit qeyri-iş günü fərqi canlı rejimdə mart ayından "xəbərdarlıq" kimi görünərdi — ona görə struktur tövsiyə kimi ayrılır.
 
 ## Slaydlar
 | # | Mövzu | Məzmun (qısa) | Sübut mənbəyi |

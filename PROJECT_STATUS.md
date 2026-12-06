@@ -65,3 +65,4 @@ no further ml threshold tuning without a QA scenario showing gain and no regress
 | 2026-12-06 21:20 | dashboard demo script (bbb366c) | orchestrator | docs only; main full suite after v5: 182 passed, 1 skipped (3m06s) |
 | 2026-12-06 21:50 | requirements.lock + wheelhouse; anomaly text pass (fc9eb7c); dashboard fresh-clone doc; qa reports | orchestrator | offline venv install verified: pipeline 7.2 s, 166 fast tests pass; 2025 kWh list unchanged |
 | 2026-12-06 22:30 | requirements.lock, anomaly text, README lock docs, docs/SLAYD_PLANI.md (draft) | orchestrator | main full suite: 182 passed, 1 skipped (3m56s) |
+| 2026-12-06 23:10 | pipeline replay (5333ca5): Waste Watchdog validated | orchestrator | 4 replay tests pass; orchestrator re-ran weekly replay: 67 919 kWh (87.1%), median lag 2, 0 false episodes; docs/SLAYD_PLANI.md updated |
