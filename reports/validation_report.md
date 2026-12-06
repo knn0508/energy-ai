@@ -117,3 +117,11 @@ python -m scripts.synth.holdout --input data/raw/Dataset_2025_ENERGY_AI_HACKATHO
 Main @ 8649403 (anomaly v1): **detected 11/18, kWh bonus 11/18, 7 FP rows.** Misses: all 3 `allday`,
 all 3 `nonworkday`, and `work_pct_2` (2025-06-10..06-19, next to the real 06-23 block). This is the
 same merge-too-long failure as §3.
+
+### 6.1 Private held-out (seeds ≥ 100, 10 seeds × 6 events), main @ de9618c (anomaly v3)
+Aggregate only (seed specifics withheld on purpose). **Detected 42/60 (70 %), kWh bonus 39/60 (65 %),
+13 false-positive rows.** On the fixed 7-scenario harness the same code scores 7/7 + 7/7 → the fixed
+harness over-states performance; the held-out figure is the one to quote.
+Fixed per-type recall on held-out: non-workday 10/10, evening 9/10, early 8/10, work-hour % 6/10,
+all-day 5/10, night 4/10.
+Reproduce: `python -m scripts.synth.holdout ... --seeds 100 101 102 103 104 105 106 107 108 109` (seeds 100–109 are not shared with anomaly).
