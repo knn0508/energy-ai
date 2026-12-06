@@ -77,7 +77,7 @@ Extra columns (category, AZN, recommendation) go to a second sheet `Detallar`.
 The dashboard uses only this.
 Implemented (b905830): `PipelineResult` also has `outputs, model_source, warnings`. `warnings` = ALL user-facing
 warnings (`'data: '`-prefixed validation/loader notes first, then pipeline ones) — show this list only, never
-concatenate `validation.warnings` again. Extra summary keys: `measured_hours, annualisation_factor,
+concatenate `validation.warnings` again. Extra summary keys: `structural_kwh, n_structural` (struktur rows, excluded from `waste_kwh`/`savings_*`), `measured_hours, annualisation_factor,
 annualisation_uncertain, tariff_azn_per_kwh, model_source, n_warnings`.
 
 ## Change process
