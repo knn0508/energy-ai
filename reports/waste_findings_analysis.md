@@ -1,6 +1,6 @@
 # Waste findings — analysis (agent `anomaly`)
 
-**Reproduce:** `python -m src.anomaly.report data/raw/Dataset_2025_ENERGY_AI_HACKATHON_v2.xlsx` (baseline fit 6.5 s, findings 0.65 s). Charts: `reports/figures/anomaly_finding_NN.html`.
+**Reproduce:** `python -m src.anomaly.report data/raw/Dataset_2025_ENERGY_AI_HACKATHON_v2.xlsx` (baseline fit 7.7 s, findings 0.67 s). Charts: `reports/figures/anomaly_finding_NN.html`.
 
 ## Method (generic — no dates, columns or values of the 2025 file in the code)
 1. **Residual** per hour = energy − `baseline_kwh` (ml q50 counterfactual); NaN/imputed hours never count.
@@ -29,30 +29,30 @@ Noise scale σ (kWh/h, typical segment): model/axşam 1.87, model/gecə 1.91, mo
 | 8 | 2025-11-04 08:00 | 2025-11-06 17:59 | iş saatları | 1,178 | İş saatlarında isitmə israfı | orta | [html](figures/anomaly_finding_08.html) |
 
 ### Evidence and cause per row
-1. **İş saatlarında soyutma israfı** — Orta yük 599 kVt·saat/saat, gözlənilən normal səviyyə 463 (+29%); 17 iş günü, 170 saat; güclü artım qeydə alınan dövr sayı: 17 (adi gündəlik dəyişmənin 3 qatından çox); ən çox artım saat 17:00-da (+173 kVt·saat/saat); binada insan sayı normaldir (1117, adi 1120) — artım insanlarla izah olunmur; ayrıca yoxlama (oxşar temperaturlu günlərlə müqayisə): +23347 kVt·saat.  
+1. **İş saatlarında soyutma israfı** — Orta yük 599 vs gözlənilən 463 kVt·saat/saat (+29%); 17 iş günü, 170 saat; insan sayı normal (1117, adi 1120); ən çox artım 17:00-da; yoxlama (oxşar temperaturlu günlər): +23347 kVt·saat.  
    *Səbəb:* Mərkəzi çiller və VRF soyutma: soyutma yükü eyni temperaturlu günlərdən yüksəkdir — kondensatorun çirklənməsi, temperatur təyinatının (setpoint) sürüşməsi və ya çillerlərin artıq sayda işləməsi ehtimalı.  
    *Tövsiyə:* Çiller/VRF temperatur təyinatını və işə düşmə ardıcıllığını yoxlayın, kondensatoru təmizləyin, kVt/ton göstəricisini həftəlik izləyin.
-2. **İş saatlarında soyutma israfı** — Orta yük 405 kVt·saat/saat, gözlənilən normal səviyyə 323 (+25%); 25 iş günü, 250 saat; güclü artım qeydə alınan dövr sayı: 25 (adi gündəlik dəyişmənin 3 qatından çox); ən çox artım saat 12:00-da (+92 kVt·saat/saat); binada insan sayı normaldir (1123, adi 1120) — artım insanlarla izah olunmur; ayrıca yoxlama (oxşar temperaturlu günlərlə müqayisə): +18166 kVt·saat.  
+2. **İş saatlarında soyutma israfı** — Orta yük 405 vs gözlənilən 323 kVt·saat/saat (+25%); 25 iş günü, 250 saat; insan sayı normal (1123, adi 1120); ən çox artım 12:00-da; yoxlama (oxşar temperaturlu günlər): +18166 kVt·saat.  
    *Səbəb:* Mərkəzi çiller və VRF soyutma: soyutma yükü eyni temperaturlu günlərdən yüksəkdir — kondensatorun çirklənməsi, temperatur təyinatının (setpoint) sürüşməsi və ya çillerlərin artıq sayda işləməsi ehtimalı.  
    *Tövsiyə:* Çiller/VRF temperatur təyinatını və işə düşmə ardıcıllığını yoxlayın, kondensatoru təmizləyin, kVt/ton göstəricisini həftəlik izləyin.
-3. **Struktur fərq (tövsiyə): qeyri-iş günü israfı** — Orta yük 44 kVt·saat/saat, gözlənilən normal səviyyə 37 (+20%); 95 qeyri-iş günü, 2280 saat; güclü artım qeydə alınan dövr sayı: 95 (adi gündəlik dəyişmənin 3 qatından çox); binada insan sayı normaldir (4, adi 4) — artım insanlarla izah olunmur; müqayisə bazası: ±7 gün ərzində iş günü gecələrinin medianı (bina boşdur); bu hadisə deyil, daimi rejim fərqidir: dövrün çox hissəsində sabitdir, başlanğıc və bitmə anı yoxdur, ona görə rəsmi israf hadisəsi kimi yox, struktur tövsiyə kimi təqdim olunur.  
+3. **Struktur fərq (tövsiyə): qeyri-iş günü israfı** — Daimi rejim fərqi (hadisə deyil, struktur tövsiyə): orta yük 44 vs gözlənilən 37 kVt·saat/saat (+20%); 95 qeyri-iş günü, 2280 saat; insan sayı normal (4, adi 4); baza: ±7 gün iş günü gecələrinin medianı; başlanğıc/bitmə anı yoxdur.  
    *Səbəb:* Daimi rejim fərqi, hadisə deyil — AHU ventilyasiyası və VAV / Mərkəzi çiller və VRF soyutma: qeyri-iş günlərində isitmə-soyutma-ventilyasiya sistemi (HVAC) və ya işıqlandırma iş günü gecəsi səviyyəsinə endirilmir (bina boşdur).  
    *Tövsiyə:* Tövsiyə: həftəsonu/bayram üçün bina idarəetmə sistemində (BMS) ayrıca təqvim qurun, növbətçi zonaları ayrıca idarə edin.
-4. **Keçid mövsümündə isitmə-soyutma israfı** — Orta yük 331 kVt·saat/saat, gözlənilən normal səviyyə 268 (+23%); 21 iş günü, 210 saat; güclü artım qeydə alınan dövr sayı: 19 (adi gündəlik dəyişmənin 3 qatından çox); ən çox artım saat 15:00-da (+84 kVt·saat/saat); binada insan sayı normaldir (1119, adi 1120) — artım insanlarla izah olunmur; ayrıca yoxlama (oxşar temperaturlu günlərlə müqayisə): +12925 kVt·saat.  
+4. **Keçid mövsümündə isitmə-soyutma israfı** — Orta yük 331 vs gözlənilən 268 kVt·saat/saat (+23%); 21 iş günü, 210 saat; insan sayı normal (1119, adi 1120); ən çox artım 15:00-da; yoxlama (oxşar temperaturlu günlər): +12925 kVt·saat.  
    *Səbəb:* AHU ventilyasiyası və VAV: isitmə/soyutma lazım olmayan temperaturda AHU tam hava sərfi ilə və ya eyni vaxtda isitmə və soyutma rejimində işləyir.  
    *Tövsiyə:* AHU/VAV rejimini (economizer, minimal hava sərfi) və isitmə-soyutma kilidini yoxlayın.
-5. **İş saatlarında isitmə israfı** — Orta yük 343 kVt·saat/saat, gözlənilən normal səviyyə 277 (+24%); 13 iş günü, 130 saat; güclü artım qeydə alınan dövr sayı: 10 (adi gündəlik dəyişmənin 3 qatından çox); ən çox artım saat 09:00-da (+91 kVt·saat/saat); binada insan sayı normaldir (1119, adi 1120) — artım insanlarla izah olunmur; ayrıca yoxlama (oxşar temperaturlu günlərlə müqayisə): +8573 kVt·saat.  
+5. **İş saatlarında isitmə israfı** — Orta yük 343 vs gözlənilən 277 kVt·saat/saat (+24%); 13 iş günü, 130 saat; insan sayı normal (1119, adi 1120); ən çox artım 09:00-da; yoxlama (oxşar temperaturlu günlər): +8573 kVt·saat.  
    *Səbəb:* Fərdi elektrik qızdırıcıları və rozetkalar / Mərkəzi isitmə: qazanxana və nasoslar: səhər işə gəlişdə fərdi qızdırıcılar və isitmə nasosları normadan artıq işləyir.  
    *Tövsiyə:* Mərkəzi isitmənin səhər əvvəlcədən qızdırma qrafikini düzəldin, fərdi qızdırıcılara taymerli rozetka qoyun.
-6. **İş saatlarında isitmə israfı** — Orta yük 399 kVt·saat/saat, gözlənilən normal səviyyə 339 (+18%); 11 iş günü, 110 saat; güclü artım qeydə alınan dövr sayı: 10 (adi gündəlik dəyişmənin 3 qatından çox); ən çox artım saat 09:00-da (+97 kVt·saat/saat); binada insan sayı normaldir (1129, adi 1120) — artım insanlarla izah olunmur; ayrıca yoxlama (oxşar temperaturlu günlərlə müqayisə): +6630 kVt·saat.  
+6. **İş saatlarında isitmə israfı** — Orta yük 399 vs gözlənilən 339 kVt·saat/saat (+18%); 11 iş günü, 110 saat; insan sayı normal (1129, adi 1120); ən çox artım 09:00-da; yoxlama (oxşar temperaturlu günlər): +6630 kVt·saat.  
    *Səbəb:* Fərdi elektrik qızdırıcıları və rozetkalar / Mərkəzi isitmə: qazanxana və nasoslar: səhər işə gəlişdə fərdi qızdırıcılar və isitmə nasosları normadan artıq işləyir.  
    *Tövsiyə:* Mərkəzi isitmənin səhər əvvəlcədən qızdırma qrafikini düzəldin, fərdi qızdırıcılara taymerli rozetka qoyun.
-7. **İş saatlarında soyutma israfı** — Orta yük 494 kVt·saat/saat, gözlənilən normal səviyyə 426 (+16%); 7 iş günü, 70 saat; güclü artım qeydə alınan dövr sayı: 7 (adi gündəlik dəyişmənin 3 qatından çox); ən çox artım saat 15:00-da (+102 kVt·saat/saat); binada insan sayı normaldir (1112, adi 1120) — artım insanlarla izah olunmur; ayrıca yoxlama (oxşar temperaturlu günlərlə müqayisə): +4413 kVt·saat.  
+7. **İş saatlarında soyutma israfı** — Orta yük 494 vs gözlənilən 426 kVt·saat/saat (+16%); 7 iş günü, 70 saat; insan sayı normal (1112, adi 1120); ən çox artım 15:00-da; yoxlama (oxşar temperaturlu günlər): +4413 kVt·saat.  
    *Səbəb:* Mərkəzi çiller və VRF soyutma: soyutma yükü eyni temperaturlu günlərdən yüksəkdir — kondensatorun çirklənməsi, temperatur təyinatının (setpoint) sürüşməsi və ya çillerlərin artıq sayda işləməsi ehtimalı.  
    *Tövsiyə:* Çiller/VRF temperatur təyinatını və işə düşmə ardıcıllığını yoxlayın, kondensatoru təmizləyin, kVt/ton göstəricisini həftəlik izləyin.
-8. **İş saatlarında isitmə israfı** — Orta yük 307 kVt·saat/saat, gözlənilən normal səviyyə 268 (+15%); 3 iş günü, 30 saat; güclü artım qeydə alınan dövr sayı: 3 (adi gündəlik dəyişmənin 3 qatından çox); ən çox artım saat 12:00-da (+73 kVt·saat/saat); binada insan sayı normaldir (1122, adi 1120) — artım insanlarla izah olunmur; ayrıca yoxlama (oxşar temperaturlu günlərlə müqayisə): +1082 kVt·saat.  
-   *Səbəb:* Fərdi elektrik qızdırıcıları və rozetkalar / Mərkəzi isitmə: qazanxana və nasoslar: səhər işə gəlişdə fərdi qızdırıcılar və isitmə nasosları normadan artıq işləyir.  
-   *Tövsiyə:* Mərkəzi isitmənin səhər əvvəlcədən qızdırma qrafikini düzəldin, fərdi qızdırıcılara taymerli rozetka qoyun.
+8. **İş saatlarında isitmə israfı** — Orta yük 307 vs gözlənilən 268 kVt·saat/saat (+15%); 3 iş günü, 30 saat; insan sayı normal (1122, adi 1120); ən çox artım 12:00-da; yoxlama (oxşar temperaturlu günlər): +1082 kVt·saat.  
+   *Səbəb:* Fərdi elektrik qızdırıcıları və rozetkalar / Mərkəzi isitmə: qazanxana və nasoslar: iş saatları ərzində isitmə yükü normadan yüksəkdir.  
+   *Tövsiyə:* İsitmənin iş saatları üzrə işləmə qrafikini və temperatur təyinatını yoxlayın, fərdi qızdırıcılara taymerli rozetka qoyun.
 
 ## Cross-check against the independent EDA reference (`reports/eda_numbers.json`)
 EDA = temperature-matched median of clean days (agent `data`), not the ml model. Scoring proxy: kWh ratio within 0.7–1.3, window ratio ≤ 2.

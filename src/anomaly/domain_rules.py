@@ -95,10 +95,9 @@ _WORK = {
                 "Çiller/VRF temperatur təyinatını və işə düşmə ardıcıllığını yoxlayın, kondensatoru təmizləyin, "
                 "kVt/ton göstəricisini həftəlik izləyin"),
     "heating": ("İş saatlarında isitmə israfı",
-                f"{EQ_HEATERS} / {EQ_HEATING}: səhər işə gəlişdə fərdi qızdırıcılar və isitmə nasosları "
-                "normadan artıq işləyir",
-                "Mərkəzi isitmənin səhər əvvəlcədən qızdırma qrafikini düzəldin, fərdi qızdırıcılara "
-                "taymerli rozetka qoyun"),
+                f"{EQ_HEATERS} / {EQ_HEATING}: iş saatları ərzində isitmə yükü normadan yüksəkdir",
+                "İsitmənin iş saatları üzrə işləmə qrafikini və temperatur təyinatını yoxlayın, "
+                "fərdi qızdırıcılara taymerli rozetka qoyun"),
     "shoulder": ("Keçid mövsümündə isitmə-soyutma israfı",
                  f"{EQ_AHU}: isitmə/soyutma lazım olmayan temperaturda AHU tam hava sərfi ilə və ya "
                  "eyni vaxtda isitmə və soyutma rejimində işləyir",
@@ -129,7 +128,13 @@ def describe(day_part: str, regime: str, peak_hour: int | None) -> tuple[str, st
     """(category, probable_cause, recommendation) for an event."""
     if day_part == C.DP_WORK:
         cat, cause, rec = _WORK.get(regime, _WORK["shoulder"])
-        if regime != "heating" and peak_hour is not None and peak_hour <= 9:
-            cause += f"; artım ən çox saat {peak_hour:02d}:00-da — səhər işəsalma piki"
+        if peak_hour is not None and peak_hour <= 9:
+            if regime == "heating":   # morning peak → warm-up / heaters switched on at arrival
+                cause = (f"{EQ_HEATERS} / {EQ_HEATING}: səhər işə gəlişdə fərdi qızdırıcılar və isitmə "
+                         "nasosları normadan artıq işləyir")
+                rec = ("Mərkəzi isitmənin səhər əvvəlcədən qızdırma qrafikini düzəldin, fərdi qızdırıcılara "
+                       "taymerli rozetka qoyun")
+            else:
+                cause += f"; artım ən çox saat {peak_hour:02d}:00-da — səhər işəsalma piki"
         return cat, cause, rec
     return _OFF.get(day_part, _OFF[C.DP_ALLDAY])

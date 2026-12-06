@@ -40,31 +40,32 @@ def _evidence(ev: Event, hrs: pd.DataFrame, dp: str, occ_ref: float | None,
     n_hours = len(hrs)
     n_days = int(hrs["date"].nunique())
     act, base = hrs[C.ENERGY].mean(), hrs["_ref"].mean()
-    parts = [(f"Orta yük {act:.0f} kVt·saat/saat, gözlənilən normal səviyyə {base:.0f} ({(act - base) / base:+.0%})"
+    # 'Sübut (qısa)' must stay short (~250 chars): key numbers only
+    parts = [(f"Orta yük {act:.0f} vs gözlənilən {base:.0f} kVt·saat/saat ({(act - base) / base:+.0%})"
               if base > 0 else f"Orta yük {act:.0f} kVt·saat/saat")]
-    parts.append(f"{n_days} {_UNIT.get(dp, 'gün')}, {n_hours} saat; güclü artım qeydə alınan dövr sayı: {ev.n_hi} "
-                 f"(adi gündəlik dəyişmənin 3 qatından çox)")
+    parts.append(f"{n_days} {_UNIT.get(dp, 'gün')}, {n_hours} saat")
     peak_hour = None
     by_hour = hrs.groupby(hrs[C.TIMESTAMP].dt.hour)["_r"].mean()
     if len(by_hour) > 1 and dp != C.DP_NONWORKDAY:
         peak_hour = int(by_hour.idxmax())
-        parts.append(f"ən çox artım saat {peak_hour:02d}:00-da (+{by_hour.max():.0f} kVt·saat/saat)")
     if C.OCCUPANCY in hrs and hrs[C.OCCUPANCY].notna().any():
         occ = hrs[C.OCCUPANCY].mean()
         if occ_ref is not None and abs(occ - occ_ref) <= 0.1 * max(occ_ref, 1.0):
-            parts.append(f"binada insan sayı normaldir ({occ:.0f}, adi {occ_ref:.0f}) — artım insanlarla izah olunmur")
+            parts.append(f"insan sayı normal ({occ:.0f}, adi {occ_ref:.0f})")
         else:
-            parts.append(f"binada insan sayı {occ:.0f}" + (f" (adi {occ_ref:.0f})" if occ_ref is not None else ""))
+            parts.append(f"insan sayı {occ:.0f}" + (f" (adi {occ_ref:.0f})" if occ_ref is not None else ""))
+    if peak_hour is not None:
+        parts.append(f"ən çox artım {peak_hour:02d}:00-da")
     if ev.source == "rule":
-        parts.append("müqayisə bazası: ±7 gün ərzində iş günü gecələrinin medianı (bina boşdur)")
+        parts.append("baza: ±7 gün iş günü gecələrinin medianı")
         if ev.structural:
-            parts.append("bu hadisə deyil, daimi rejim fərqidir: dövrün çox hissəsində sabitdir, başlanğıc və "
-                         "bitmə anı yoxdur, ona görə rəsmi israf hadisəsi kimi yox, struktur tövsiyə kimi təqdim olunur")
+            parts = ["Daimi rejim fərqi (hadisə deyil, struktur tövsiyə): " + parts[0][0].lower() + parts[0][1:]] \
+                + parts[1:] + ["başlanğıc/bitmə anı yoxdur"]
     elif sim is not None and dp == C.DP_WORK:
         days = hrs["date"].unique()
         s = sim.reindex(pd.to_datetime(days)).dropna()
         if len(s):
-            parts.append(f"ayrıca yoxlama (oxşar temperaturlu günlərlə müqayisə): {s.sum():+.0f} kVt·saat")
+            parts.append(f"yoxlama (oxşar temperaturlu günlər): {s.sum():+.0f} kVt·saat")
     return "; ".join(parts), n_hours, n_days, peak_hour
 
 
