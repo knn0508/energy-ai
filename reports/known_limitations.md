@@ -33,3 +33,13 @@
 - **Held-out ≠ jury data.** Injected waste is additive and clean; the real hidden dataset may have
   noisier, ramped or overlapping waste. Held-out recall (93 %) is an upper-ish estimate for that case.
 - **Sample size.** 60 events per round; ±8 points seed-to-seed spread was observed.
+
+## Short files: waste covering most of the file is absorbed by the baseline
+When the input is short (e.g. 3 months) and a waste block covers a large share of it, the baseline is
+fit on data that already contains the waste, so the excess shrinks. Observed (dashboard measurement):
+the Apr–May block of 13 207 kWh in the full-year file shows as 934 kWh in a 3-month file. Related:
+`known: waste present on every night of the whole period is absorbed` (ml note, 0 % recovery).
+**Guidance:** for files shorter than ~1 year (the pipeline already flags `annualisation_uncertain`),
+present the findings and the savings figure as a **lower bound**, never as a point estimate, and say
+that the reference period is short. The hackathon dataset is expected to be a full year, where this
+effect is small (see §6 recovery 83–101 % per injected event).
