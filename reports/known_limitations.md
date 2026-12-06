@@ -19,7 +19,27 @@
   `known_real_waste` using EDA windows — if those windows are wrong, precision is mis-stated.
 
 ## Pipeline (observed)
-- Anomaly v1 merges over long gaps: non-workday waste → one 03-01..11-30 row; an all-day event merged with the Jun–Jul work-hour block (validation_report §3). 3/7 synthetic events lost to the 2× rule.
+- Anomaly v1's long-gap merging (season-long non-workday row, all-day merged with the Jun–Jul block) was fixed in v3–v5; see validation_report §3 for the v1 numbers and §6 for current ones.
 - `data:` warning "229 extreme energy spikes (robust z>6.0)" appears on the injected file — the
   injected events themselves trip the validator's spike check (kept, as intended).
 - Multi-week workday block recovered at 83 % only; long sustained waste is partly absorbed by the baseline.
+
+## Anomaly v5 — remaining weaknesses (blind aggregates, validation_report §6.2)
+- **Low-percentage work-hour blocks.** About 3 of 10 blocks of roughly +13–17 % are not reported at all
+  (detected ones ranged +14 % to +28 %); the threshold sits in that band and depends on noise. A real
+  +15 % block next to the 2025 Jun–Jul waste can be missed.
+- **All-day events.** Mostly reported correctly now (9/10), but some come out as separate day-part
+  rows (counted as wrong-day-part false positives) or with kWh 30–70 % low.
+- **Held-out ≠ jury data.** Injected waste is additive and clean; the real hidden dataset may have
+  noisier, ramped or overlapping waste. Held-out recall (93 %) is an upper-ish estimate for that case.
+- **Sample size.** 60 events per round; ±8 points seed-to-seed spread was observed.
+
+## Short files: waste covering most of the file is absorbed by the baseline
+When the input is short (e.g. 3 months) and a waste block covers a large share of it, the baseline is
+fit on data that already contains the waste, so the excess shrinks. Observed (dashboard measurement):
+the Apr–May block of 13 207 kWh in the full-year file shows as 934 kWh in a 3-month file. Related:
+`known: waste present on every night of the whole period is absorbed` (ml note, 0 % recovery).
+**Guidance:** for files shorter than ~1 year (the pipeline already flags `annualisation_uncertain`),
+present the findings and the savings figure as a **lower bound**, never as a point estimate, and say
+that the reference period is short. The hackathon dataset is expected to be a full year, where this
+effect is small (see §6 recovery 83–101 % per injected event).
