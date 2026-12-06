@@ -195,3 +195,46 @@ def test_short_allday_across_workday_and_weekend():
     f = generate_findings(df)
     match(f, "2025-05-15", "2025-05-17", C.DP_ALLDAY, true)
     assert not ((f.day_part == C.DP_NONWORKDAY) & (f.start_time >= "2025-05-17") & (f.start_time < "2025-05-18")).any()
+
+
+def test_short_low_event_reported_by_significance_not_size():
+    """A 3-night plateau of a few hundred kWh is below 0.05 % of the year yet statistically clear."""
+    df = make_pred(days=200, seed=21)
+    true = inject(df, "2025-04-07", "2025-04-09", [0, 1, 2, 3, 4, 23], 20)
+    f = generate_findings(df, config={"min_kwh_frac": 0.05})   # makes every run 'small' vs the year
+    r = match(f, "2025-04-07", "2025-04-09", C.DP_NIGHT, true)
+    assert r.confidence != C.CONF_HIGH            # size caps confidence instead of dropping the row
+
+
+def test_negligible_rate_not_reported():
+    """+1 kWh/h evenings for 10 days is statistically visible but practically nothing."""
+    df = make_pred(days=200, seed=22, noise=0.005)
+    inject(df, "2025-04-07", "2025-04-18", range(18, 23), 1.0)
+    assert generate_findings(df).empty
+
+
+def test_allday_with_weak_work_part():
+    """All-day +32 kWh/h: off-hour parts are unmistakable, the noisy work part alone is not."""
+    df = make_pred(seed=23, noise=0.04)
+    true = inject(df, "2025-05-12", "2025-05-15", range(24), 32, workday=True)
+    f = generate_findings(df)
+    match(f, "2025-05-12", "2025-05-15", C.DP_ALLDAY, true)
+    assert (f.day_part == C.DP_ALLDAY).sum() == 1
+
+
+def test_allday_next_to_work_block_not_absorbed():
+    df = make_pred(days=120, seed=24)
+    block = inject(df, "2025-04-07", "2025-04-30", range(8, 18), 90)
+    allday = inject(df, "2025-05-02", "2025-05-08", range(24), 40, workday=True)
+    f = generate_findings(df)
+    match(f, "2025-04-07", "2025-04-30", C.DP_WORK, block)
+    match(f, "2025-05-02", "2025-05-08", C.DP_ALLDAY, allday)
+
+
+def test_night_plateau_across_weekend_is_not_allday():
+    """Elevated nights only (incl. the Friday-23:00 stub) must stay one 'gecə' row."""
+    df = make_pred(days=100, seed=25)
+    true = inject(df, "2025-05-12", "2025-05-22", [0, 1, 2, 3, 4, 23], 35, workday=None)
+    f = generate_findings(df)
+    match(f, "2025-05-12", "2025-05-22", C.DP_NIGHT, true)
+    assert not (f.day_part == C.DP_ALLDAY).any()
