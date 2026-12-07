@@ -16,13 +16,14 @@ Python 3.12 (Linux-da 3.12.3 ilə yoxlanılıb).
 ```powershell
 py -3.13 -m venv .venv
 .venv\Scripts\activate
-$env:PYTHONUTF8 = "1"          # MÜTLƏQDİR, hər yeni pəncərədə
 pip install -r requirements.lock colorama
 python run_pipeline.py --input <fayl.xlsx|csv> --output findings.xlsx
 streamlit run app.py
 ```
-- `PYTHONUTF8` təyin edilməsə, `run_pipeline.py` faylları yazdıqdan sonra Azərbaycan hərflərini ekrana
-  çap edərkən `UnicodeEncodeError` ilə dayanır.
+- `PYTHONUTF8` artıq `run_pipeline.py` üçün mütləq deyil: skript konsolu özü UTF-8-ə keçirir (cp1252 konsolunda
+  `UnicodeEncodeError` xətası düzəldilib; Linux-da `PYTHONIOENCODING=cp1252` testi ilə yoxlanılır, düzəlişdən sonra
+  real Windows-da hələ təkrar sınanmayıb). Başqa alətlərdə (məs. `streamlit`) hərflər pozulsa:
+  `$env:PYTHONUTF8 = "1"`.
 - `activate` icra siyasətinə görə bloklanarsa: `Set-ExecutionPolicy -Scope Process RemoteSigned`.
 - 3.12 üçün paketlər wheelhouse-a daxildir, amma Windows-da yalnız 3.13 sınaqdan keçib.
 

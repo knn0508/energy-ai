@@ -250,6 +250,9 @@ def main(argv=None) -> int:
     import json
 
     from src.pipeline.orchestrator import run
+    from src.pipeline.reporting import ensure_utf8_console
+
+    ensure_utf8_console()
 
     ap = argparse.ArgumentParser(description="Expanding-window early-warning replay (see module docstring).")
     ap.add_argument("--input", "-i", required=True)
