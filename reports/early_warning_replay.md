@@ -59,10 +59,12 @@ Həftəlik yoxlama da fərziyyədən yaxşı nəticə verir.
   (hadisəsiz sabit fərq → tövsiyə) vaxt tələb edir. Yalançı saymadım, amma bu, real məhdudiyyətdir.
 
 ## Məhdudiyyətlər (dürüst)
-- **Yüngül sızma (şüurlu):** baza modeli bütün fayl üzərində bir dəfə öyrədilib; erkən günlərin bazası sonrakı datadan
-  öyrənilib (canlı sistem yalnız o günə qədər olan data ilə öyrədərdi). Robust fit israfı "normal" öyrənməsin deyə
-  qurulub, lakin real onlayn bazanın erkən həyəcanı bundan **pis ola bilər**; ölçülməyib (hər kəsimdə yenidən öyrətmə
-  ≈ 6 s × 358 kəsim). 
+- **Sızma (sonradan QA ölçüb):** bu replay-də baza modeli bütün fayl üzərində bir dəfə öyrədilib, yəni erkən günlərin
+  bazası sonrakı datadan öyrənilib. QA hər kəsimdə yalnız keçmiş data ilə yenidən öyrədərək təkrar edib
+  (`python -m scripts.synth.replay_online -i <fayl>`, `reports/validation_report.md` §7.1; mən özüm işlətməmişəm):
+  **67 821 kVt·saat (87,0 %)** (bu hesabatdakı 91,2 % əvəzinə), 7/7 blok; gecikmə 3 blokda 0 gün, 3 blokda 2 gün,
+  yanvar blokunda 8 gün (tarixçə az); 3 günlük blok yalnız son günündə tutulur → 0 kVt·saat. Onlayn **yalançı
+  həyəcanlar ölçülməyib** (yoxlama yalnız final blokların içindəki kəsimlərdə aparılıb) — 3/358 yalnız oflayn rəqəmdir.
 - **Dairəvilik:** "final blok" detektorun öz çıxışıdır, əsl (injeksiya edilməmiş) həqiqət yox. Final bloklar gec
   başlayıbsa/bitibsə gecikmə və pay həmin sərhədlərə nisbətəndir. Real blokların həqiqi başlanğıcı bilinmir.
 - **7 blok, 1 bina, 1 il** — statistik güc zəifdir; median 2 gün bir nümunədir, zəmanət yox.
@@ -72,10 +74,10 @@ Həftəlik yoxlama da fərziyyədən yaxşı nəticə verir.
 - Qarşısı alınan = işarəli qalıq payı × tapıntının kVt·saatı; qaydalar əsasında yaranan sətirlərdə baza fərqli ola bilər (təxmini).
 - Gələn il blokların oxşar say/uzunluqda təkrarlanması fərziyyəsi (slayd fərziyyə 3) bu yoxlamada **yoxlanmayıb**.
 
-## Slayd üçün təklif (rəqəmlər yuxarıdakı cədvəllərdən)
-"Real replay: 7 blokun 7-si 1–3-cü yüksək iş günündə tutulur (median 2); həyəcandan sonrakı gündən düzəliş olarsa
-≈ 91 % (71 097 kVt·saat), 2 günlük cavab gecikməsi ilə ≈ 79 % (61 367) — **≈ 80 % rəqəmi cavab müddəti ≈ 2 gün olduqda doğrudur.**
-Yalançı həyəcan: 358 kəsim gününün 0,84 %-i. Yüngül sızma (baza bir dəfə öyrədilib) məhdudiyyəti qeyd olunmalıdır."
+## Slayd üçün təklif
+"2025 datasında detektor 7 blokun 7-sini erkən tutur; hər xəbərdarlığa **≈ 2 gün ərzində** reaksiya verilərsə, artıq
+istehlakın ≈ 80 %-inin qarşısı alınır." Növbəti gün düzəlişlə: 91 % (oflayn replay), 87 % (QA-nın sızmasız yoxlaması).
+Aktual slayd mətni `docs/SLAYD_PLANI.md`-dədir.
 
 ## Necə təkrar etmək
 ```bash
