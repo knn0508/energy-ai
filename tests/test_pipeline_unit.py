@@ -44,7 +44,7 @@ def small_csv(tmp_path: Path, days: int = 30) -> Path:
         "Energy consumption (kWh)": df[C.ENERGY], "Outdoor temperature (°C)": df[C.TEMP],
         "Occupancy (persons)": df[C.OCCUPANCY]})
     p = tmp_path / "small.csv"
-    out.to_csv(p, index=False)
+    out.to_csv(p, index=False, encoding="utf-8")
     return p
 
 
@@ -122,11 +122,11 @@ def test_csv_output_only(tmp_path):
 
 def test_config_json_and_overrides(tmp_path):
     p = tmp_path / "c.json"
-    p.write_text(json.dumps({"max_rows": 10, "tariff_azn_per_kwh": 0.2, "mad_k": 2.5}))
+    p.write_text(json.dumps({"max_rows": 10, "tariff_azn_per_kwh": 0.2, "mad_k": 2.5}), encoding="utf-8")
     cfg = load_config(p, max_rows=None, tariff_azn_per_kwh=0.3)
     assert cfg.max_rows == 10 and cfg.tariff_azn_per_kwh == 0.3
     assert cfg.model_config()["mad_k"] == 2.5
-    p.write_text(json.dumps({"nope": 1}))
+    p.write_text(json.dumps({"nope": 1}), encoding="utf-8")
     with pytest.raises(ValueError, match="Unknown config keys"):
         load_config(p)
     with pytest.raises(ValueError, match="max_rows"):
@@ -237,7 +237,7 @@ def test_cli_subprocess_smoke_real_file(tmp_path):
     import subprocess
     out = tmp_path / "findings.xlsx"
     proc = subprocess.run([sys.executable, str(ROOT / "run_pipeline.py"), "-q", "--input", str(REAL_FILE),
-                           "--output", str(out)], cwd=tmp_path, capture_output=True, text=True, timeout=180)
+                           "--output", str(out)], cwd=tmp_path, capture_output=True, text=True, encoding="utf-8", timeout=180)
     assert proc.returncode == 0, proc.stderr[-2000:]
     assert out.exists() and out.with_suffix(".csv").exists()
     df = pd.read_excel(out)
@@ -430,3 +430,33 @@ def test_replay_real_file_runtime_and_sanity(tmp_path):
     s = rep.summary
     assert s["n_blocks"] == int((~(res.findings["confidence"] == C.CONF_STRUCTURAL)).sum())
     assert 0 <= s["avoidable_share"] <= 1 and s["n_alerted"] <= s["n_blocks"]
+
+
+# ── Windows cp1252 console ──────────────────────────────────────────────────────────────────
+
+def _cp1252_env() -> dict:
+    import os
+    return {**os.environ, "PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0"}
+
+
+@pytest.mark.skipif(not REAL_FILE.exists(), reason="real dataset not present")
+def test_cli_survives_cp1252_console(tmp_path):
+    """Regression: on a Windows cp1252 console the report print raised UnicodeEncodeError (exit 1)."""
+    import subprocess
+    out = tmp_path / "findings.xlsx"
+    proc = subprocess.run([sys.executable, str(ROOT / "run_pipeline.py"), "--input", str(REAL_FILE),
+                           "--output", str(out), "--no-refit"], cwd=tmp_path, env=_cp1252_env(),
+                          capture_output=True, timeout=180)
+    assert proc.returncode == 0, proc.stderr.decode("utf-8", "replace")[-2000:]
+    assert "Ümumi icra müddəti" in proc.stdout.decode("utf-8")
+    assert out.exists()
+
+
+@pytest.mark.parametrize("argv", [["run_pipeline.py", "--help"], ["run_pipeline.py", "--input", "yoxdur_ə.csv"]])
+def test_cli_help_and_errors_survive_cp1252_console(tmp_path, argv):
+    import subprocess
+    proc = subprocess.run([sys.executable, str(ROOT / argv[0]), *argv[1:]], cwd=tmp_path, env=_cp1252_env(),
+                          capture_output=True, timeout=120)
+    err = proc.stderr.decode("utf-8", "replace")
+    assert proc.returncode == (0 if "--help" in argv else 2), err[-2000:]
+    assert "UnicodeEncodeError" not in err
