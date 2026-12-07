@@ -4,11 +4,36 @@ Saatlıq sayğac datasından (XLSX/CSV) elektrik israfını tapır, kVt·saat il
 rəsmi formatda **ən çox 25 sətirlik tapıntılar cədvəli** çıxarır.
 
 ## Quraşdırma
+### Linux / WSL
 ```bash
-python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.lock
 ```
-Python 3.11+ (3.12 ilə yoxlanılıb).
+Python 3.12 (Linux-da 3.12.3 ilə yoxlanılıb).
+
+### Windows
+64-bit Windows, Python 3.13 ([python.org](https://www.python.org/downloads/)). PowerShell, layihə qovluğunda:
+```powershell
+py -3.13 -m venv .venv
+.venv\Scripts\activate
+$env:PYTHONUTF8 = "1"          # MÜTLƏQDİR, hər yeni pəncərədə
+pip install -r requirements.lock colorama
+python run_pipeline.py --input <fayl.xlsx|csv> --output findings.xlsx
+streamlit run app.py
+```
+- `PYTHONUTF8` təyin edilməsə, `run_pipeline.py` faylları yazdıqdan sonra Azərbaycan hərflərini ekrana
+  çap edərkən `UnicodeEncodeError` ilə dayanır.
+- `activate` icra siyasətinə görə bloklanarsa: `Set-ExecutionPolicy -Scope Process RemoteSigned`.
+- 3.12 üçün paketlər wheelhouse-a daxildir, amma Windows-da yalnız 3.13 sınaqdan keçib.
+
+### İnternetsiz quraşdırma (USB)
+Wheelhouse qovluqları git-ə daxil deyil. İnternetli Linux/WSL maşınında yaradılır:
+`scripts/make_wheelhouse.sh` (→ `wheels/`, Linux) və `scripts/make_wheelhouse.sh --windows` (→ `wheels-windows/`).
+Qovluğu layihə ilə birlikdə USB-yə köçürüb `pip install` əmrinə əlavə edin:
+- Linux: `pip install --no-index --find-links wheels -r requirements.lock`
+- Windows: `pip install --no-index --find-links wheels-windows -r requirements.lock colorama`
+
+Windows kompüterində Python yoxdursa, onun quraşdırıcısını da USB-yə qoyun.
 
 ## İşə salma
 ```bash
