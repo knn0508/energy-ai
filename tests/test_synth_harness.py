@@ -256,3 +256,19 @@ def test_replay_check_runs_and_is_consistent():
     assert r.returncode == 0, r.stderr[-800:]
     total, avoid = map(float, re.search(r"TOTAL kwh (\d+)\s+avoidable (\d+)", r.stdout).groups())
     assert 0 <= avoid <= total
+
+
+def test_replay_online_avoidable_share_by_delay():
+    from scripts.synth.replay_online import avoidable_share
+    ts = pd.Series(pd.date_range("2030-01-01 12:00", periods=5, freq="D"))
+    resid = pd.Series([10.0] * 5)
+    alert = pd.Timestamp("2030-01-02")
+    assert [avoidable_share(ts, resid, alert, d) for d in (0, 1, 2, 3)] == pytest.approx([0.6, 0.4, 0.2, 0.0])
+    assert avoidable_share(ts, resid, None, 0) == 0.0
+
+
+def test_replay_online_workday_delay_skips_weekend():
+    from scripts.synth.replay_online import calendar_delay_for_workdays
+    wd = list(pd.bdate_range("2030-01-01", "2030-01-31"))      # 2030-01-04 is a Friday
+    assert calendar_delay_for_workdays(wd, pd.Timestamp("2030-01-04"), 0) == 0
+    assert calendar_delay_for_workdays(wd, pd.Timestamp("2030-01-04"), 2) == 4   # Mon, Tue
