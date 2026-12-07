@@ -27,7 +27,7 @@ Qarşısı alınan = Σ blokun kVt·saatı × (1 − 3 / blokun iş günü sayı
 yüksək iş günündə verilir; (2) problem həmin gün/ertəsi gün düzəldilir; (3) 2025 blokları gələn ildə oxşar sayda
 və uzunluqda təkrarlanır. **Yoxlandı (reports/early_warning_replay.md):** real detektor 3-cü yox, 1–3-cü yüksək iş günündə xəbərdarlıq verir; yalançı xəbərdarlıq
 358 kəsim gününün 0,84 %-i (1 epizod). "≈ 80 %" rəqəmi xəbərdarlıqdan sonra ≈ 2 gün ərzində düzəliş olunduqda qorunur.
-**Dürüst qeydlər (slayd 7):** (a) baza bir dəfə bütün fayl üzərində öyrədilib → canlı rejimdə erkən xəbərdarlıq bundan pis ola bilər (ölçülməyib);
+**Dürüst qeydlər (slayd 7):** (a) əsas replay-də baza bütün fayl üzərində öyrədilib; QA sızmasız versiyanı ölçüb (hər kəsimdə yalnız keçmiş data): 87 % (67 821 kVt·saat), 7/7 blok, yanvar blokunda gecikmə 8 gün — canlı rejimdə yalançı xəbərdarlıqlar ölçülməyib;
 (b) "həqiqi blok" detektorun öz çıxışıdır (dairəvilik); (c) 7 blok, 1 bina, 1 il — median 2 gün zəmanət deyil;
 (d) sabit qeyri-iş günü fərqi canlı rejimdə mart ayından "xəbərdarlıq" kimi görünərdi — ona görə struktur tövsiyə kimi ayrılır.
 
