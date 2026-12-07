@@ -161,7 +161,7 @@ def _in_day_part(df, dp):
 def test_injection_only_on_clean_days_and_right_day_part(combined):
     from src.data.loader import load_dataset
     out, truth = combined
-    clean = json.loads(CLEAN.read_text())
+    clean = json.loads(CLEAN.read_text(encoding="utf-8"))
     ok_days = set(clean["clean_workdays"]) | set(clean["clean_nonworkdays"])
     a, b = load_dataset(RAW), load_dataset(out)
     hit = (b[C.ENERGY] - a[C.ENERGY]) > 0.02
@@ -186,7 +186,7 @@ def test_perfect_findings_score_full_marks(combined):
 
 def test_heating_while_hot_is_hot():
     g = I.read_grid(RAW)
-    add, meta = I.sc_heating_while_hot(g, json.loads(CLEAN.read_text()), __import__("numpy").random.default_rng(0))
+    add, meta = I.sc_heating_while_hot(g, json.loads(CLEAN.read_text(encoding="utf-8")), __import__("numpy").random.default_rng(0))
     assert g.temp[add > 0].mean() > 25
 
 
@@ -217,3 +217,42 @@ def test_holdout_differs_by_seed(tmp_path):
     a = make_holdout(RAW, CLEAN, tmp_path / "a.xlsx", 1)
     b = make_holdout(RAW, CLEAN, tmp_path / "b.xlsx", 2)
     assert [e["start"] for e in a["events"]] != [e["start"] for e in b["events"]]
+
+
+# ─────────────────────────── Windows default encoding (cp1252) ───────────────────────────
+
+def test_no_text_io_without_encoding():
+    """Windows reads/writes text as cp1252 unless told otherwise; 'gecə' / 'İ' then fail."""
+    import re
+    files = [*(ROOT / "scripts/synth").glob("*.py"), ROOT / "tests/test_synth_harness.py", ROOT / "tests/test_e2e_unseen.py"]
+    bad = []
+    for f in files:
+        for n, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
+            if re.search(r"\.(read_text|write_text)\(|(?<![\w.])open\(", line) and "encoding=" not in line \
+                    and "re.search" not in line:
+                bad.append(f"{f.name}:{n}: {line.strip()}")
+    assert not bad, "\n".join(bad)
+
+
+def test_cli_prints_azerbaijani_with_cp1252_stdout(tmp_path):
+    import os
+    import subprocess
+    import sys
+    env = {**os.environ, "PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0"}
+    r = subprocess.run([sys.executable, "-m", "scripts.synth.inject", "--input", str(RAW), "--clean-days", str(CLEAN),
+                        "--out-dir", str(tmp_path), "--scenario", "night_plateau"],
+                       cwd=ROOT, env=env, capture_output=True, timeout=120)
+    assert r.returncode == 0, r.stderr.decode("utf-8", "replace")[-800:]
+    assert "gecə" in r.stdout.decode("utf-8")
+
+
+@pytest.mark.slow
+def test_replay_check_runs_and_is_consistent():
+    import re
+    import subprocess
+    import sys
+    r = subprocess.run([sys.executable, "-m", "scripts.synth.replay_check", "-i", str(RAW), "--step", "30"],
+                       cwd=ROOT, capture_output=True, text=True, encoding="utf-8", timeout=300)
+    assert r.returncode == 0, r.stderr[-800:]
+    total, avoid = map(float, re.search(r"TOTAL kwh (\d+)\s+avoidable (\d+)", r.stdout).groups())
+    assert 0 <= avoid <= total

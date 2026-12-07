@@ -179,3 +179,25 @@ the slide wording is inaccurate / needs a qualifier; ❌ = not reproducible. One
 **Cannot reproduce (❌/open):** tariff category (external), "alert on the 3rd high workday" detection delay
 (pending replay), the *cause* of the short-file shortfall.
 **Wording fixes required before the slides:** rows 6, 8, 11, 12, 13, 16, 18.
+
+### 7.1 Early-warning replay (feeds slide 5), re-run independently by qa
+| # | Number / claim | Value qa got | Reproduce | Status |
+|---|---|---|---|---|
+| 20 | Replay, daily cut-offs: 71 097 kWh avoidable (91.2 %), 7/7 blocks alerted | 71 097 (91.2 %), 7/7; median lag 2 elevated workdays | `python -m src.pipeline.replay -i data/raw/Dataset_2025_ENERGY_AI_HACKATHON_v2.xlsx`; own re-implementation `python -m scripts.synth.replay_check -i <same>` gives the identical total | ✅ |
+| 21 | Weekly cut-offs: 67 919 (87.1 %) | identical, both implementations | add `--step 7` | ✅ |
+| 22 | 2-day response delay: 61 367 (78.7 %) | identical, both implementations | add `--response-days 2` | ✅ |
+| 23 | False alerts: 3 of 358 cut-off days | 3/358 daily, 0/52 weekly | both implementations | ✅ |
+| 24 | **True-online check** (not in the replay): baseline refit at every cut-off on past data only | **67 821 kWh (87.0 %)**, 7/7 alerted; lag 0 d for 3 blocks, 2 d for 3 blocks, 8 d for the January block (little history); the 3-day block alerts on its last day → 0 | `python -m scripts.synth.replay_online -i <same>` (≈ 5–10 min) | ✅ measured by qa |
+| 25 | Slide headline "≈ 80 %" (62 524 kWh) | below both replays with next-day fix (91 % offline, 87 % online); holds only if the fix takes ≤ about 2 days | rows 3, 20, 22, 24 | ✅ as an assumption-labelled figure |
+
+**Caveats that must travel with these numbers**
+- **Leakage (measured):** the pipeline replay fits the baseline once on the whole year, so early days are judged with
+  later data. Removing it (row 24) lowers 91 % → 87 %. The online check was run only for cut-offs inside each final
+  block, so it says nothing about online **false** alerts: the 3/358 figure is offline only.
+- **Circularity (not removable):** the "truth" blocks are the detector's own final output. The replay shows how early the
+  detector finds what it later reports, **not** that the blocks are real waste or that their boundaries are right.
+  The online check shares this limit.
+- **Response time is not measured** (it depends on building staff, not on data); 0-day response is the best case.
+- 7 blocks, one building, one year; recurrence of similar blocks next year is assumed, not tested.
+- Slide wording suggestion: "on 2025 data the detector would have flagged all 7 blocks early; about 80 % of the excess
+  is avoidable **if** each alert is acted on within ~2 days".

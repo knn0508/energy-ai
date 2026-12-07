@@ -6,6 +6,8 @@ corrupts a little data in a realistic way). Usage:
 """
 from __future__ import annotations
 
+from scripts.synth import utf8_stdout
+
 import argparse
 from pathlib import Path
 
@@ -113,6 +115,7 @@ def make_variants(input_path, out_dir) -> dict[str, Path]:
 
 
 def main(argv=None):
+    utf8_stdout()
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--input", required=True)
     ap.add_argument("--out-dir", default="artifacts/perturbed")
