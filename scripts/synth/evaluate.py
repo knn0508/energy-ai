@@ -6,6 +6,8 @@
 """
 from __future__ import annotations
 
+from scripts.synth import utf8_stdout
+
 import argparse
 import json
 from pathlib import Path
@@ -29,11 +31,12 @@ def evaluate(input_path, clean_days, out_dir, known=None, mode="combined", resol
         results.append(s)
         print(f"── {tag}  (runtime {s['runtime_s']} s, {s['n_findings']} findings)")
         print(format_report(s))
-    (out_dir / f"score_{mode}_{resolution}.json").write_text(json.dumps(results, ensure_ascii=False, indent=2, default=str))
+    (out_dir / f"score_{mode}_{resolution}.json").write_text(json.dumps(results, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
     return results
 
 
 def main(argv=None):
+    utf8_stdout()
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--input", required=True)
     ap.add_argument("--clean-days", required=True)

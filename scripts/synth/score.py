@@ -22,6 +22,8 @@ Usage:
 """
 from __future__ import annotations
 
+from scripts.synth import utf8_stdout
+
 import argparse
 import json
 from pathlib import Path
@@ -64,7 +66,7 @@ def load_truth(src) -> list[dict]:
     if isinstance(src, (list, dict)):
         t = src
     else:
-        t = json.loads(Path(src).read_text())
+        t = json.loads(Path(src).read_text(encoding="utf-8"))
     return t["events"] if isinstance(t, dict) else t
 
 
@@ -72,7 +74,7 @@ def load_known(src) -> list[tuple[pd.Timestamp, pd.Timestamp]]:
     """Known real-waste windows: list of {start,end}, or eda_numbers.json (uses report_windows)."""
     if src is None:
         return []
-    t = src if isinstance(src, (list, dict)) else json.loads(Path(src).read_text())
+    t = src if isinstance(src, (list, dict)) else json.loads(Path(src).read_text(encoding="utf-8"))
     if isinstance(t, dict):
         t = t.get("report_windows", t.get("events", []))
     return [(pd.Timestamp(w["start"]).normalize(), pd.Timestamp(w["end"]).normalize()) for w in t]
@@ -191,6 +193,7 @@ def format_report(s: dict) -> str:
 
 
 def main(argv=None):
+    utf8_stdout()
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--findings", required=True)
     ap.add_argument("--truth", required=True)
@@ -201,7 +204,7 @@ def main(argv=None):
     s = score(a.findings, a.truth, a.known, a.resolution)
     print(format_report(s))
     if a.json:
-        Path(a.json).write_text(json.dumps(s, ensure_ascii=False, indent=2, default=str))
+        Path(a.json).write_text(json.dumps(s, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
 
 
 if __name__ == "__main__":

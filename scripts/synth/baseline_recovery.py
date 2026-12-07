@@ -7,6 +7,8 @@ Independent of the anomaly stage; isolates the baseline's tendency to absorb was
 """
 from __future__ import annotations
 
+from scripts.synth import utf8_stdout
+
 import argparse
 from pathlib import Path
 
@@ -35,6 +37,7 @@ def recovery(input_path, clean_days, out_dir, seed=0) -> pd.DataFrame:
 
 
 def main(argv=None):
+    utf8_stdout()
     ap = argparse.ArgumentParser()
     ap.add_argument("--input", required=True)
     ap.add_argument("--clean-days", required=True)

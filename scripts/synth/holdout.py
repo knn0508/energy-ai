@@ -8,6 +8,8 @@ over-states performance. Each seed here draws K new events at random clean windo
 """
 from __future__ import annotations
 
+from scripts.synth import utf8_stdout
+
 import argparse
 import json
 from pathlib import Path
@@ -54,7 +56,7 @@ def _hours_mask(g, typ: str, days: list[pd.Timestamp], wd_set: set) -> pd.Series
 
 def make_holdout(input_path, clean_days_path, out_path, seed: int, k: int = 6, max_tries: int = 500) -> dict:
     g = read_grid(input_path)
-    clean = json.loads(Path(clean_days_path).read_text())
+    clean = json.loads(Path(clean_days_path).read_text(encoding="utf-8"))
     ok = {pd.Timestamp(d) for d in clean["clean_workdays"] + clean["clean_nonworkdays"]}
     wd_set = {pd.Timestamp(d) for d in clean["clean_workdays"]}
     rng = np.random.default_rng(seed)
@@ -92,11 +94,12 @@ def make_holdout(input_path, clean_days_path, out_path, seed: int, k: int = 6, m
     out = write_grid(g, g.energy + total, out_path)
     truth = {"source": str(input_path), "output": str(out), "seed": seed, "kind": "holdout",
              "total_injected_kwh": round(float(total.sum()), 1), "events": events, "skipped_types": skipped}
-    Path(out).with_suffix(".truth.json").write_text(json.dumps(truth, ensure_ascii=False, indent=2))
+    Path(out).with_suffix(".truth.json").write_text(json.dumps(truth, ensure_ascii=False, indent=2), encoding="utf-8")
     return truth
 
 
 def main(argv=None):
+    utf8_stdout()
     from src.pipeline.orchestrator import run
     from scripts.synth.score import format_report, score
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
@@ -123,7 +126,7 @@ def main(argv=None):
         print(format_report(sc))
         agg["events"] += sc["n_events"]; agg["detected"] += sc["n_detected"]
         agg["bonus"] += sc["n_kwh_bonus"]; agg["fp"] += sc["n_false_positive_rows"]
-        (out_dir / f"score_s{s}_{a.resolution}.json").write_text(json.dumps(sc, ensure_ascii=False, indent=2, default=str))
+        (out_dir / f"score_s{s}_{a.resolution}.json").write_text(json.dumps(sc, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
     if not a.no_run:
         print(f"TOTAL seeds={a.seeds}: detected {agg['detected']}/{agg['events']}, kWh bonus {agg['bonus']}/{agg['events']}, FP rows {agg['fp']}")
 

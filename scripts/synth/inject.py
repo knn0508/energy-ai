@@ -12,6 +12,8 @@ Usage:
 """
 from __future__ import annotations
 
+from scripts.synth import utf8_stdout
+
 import argparse
 import json
 from dataclasses import dataclass, field
@@ -188,7 +190,7 @@ def _event(g: RawGrid, add: pd.Series, meta: dict) -> dict:
 
 def inject(input_path, clean_days_path, out_path, scenarios: list[str], seed: int = 0) -> dict:
     g = read_grid(input_path)
-    clean = json.loads(Path(clean_days_path).read_text())
+    clean = json.loads(Path(clean_days_path).read_text(encoding="utf-8"))
     rng = np.random.default_rng(seed)
     total = pd.Series(0.0, index=g.energy.index)
     events = []
@@ -202,11 +204,12 @@ def inject(input_path, clean_days_path, out_path, scenarios: list[str], seed: in
     out = write_grid(g, g.energy + total, out_path)
     truth = {"source": str(input_path), "output": str(out), "seed": seed,
              "total_injected_kwh": round(float(total.sum()), 1), "events": events}
-    Path(out).with_suffix(".truth.json").write_text(json.dumps(truth, ensure_ascii=False, indent=2))
+    Path(out).with_suffix(".truth.json").write_text(json.dumps(truth, ensure_ascii=False, indent=2), encoding="utf-8")
     return truth
 
 
 def main(argv=None):
+    utf8_stdout()
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--input", required=True)
     ap.add_argument("--clean-days", required=True)
