@@ -188,27 +188,30 @@ for large residuals (`clean_mask = model.train_mask_`), so 15.0 % / −2.0 % is 
 |---|---|---|---|---|
 | 20 | Replay, daily cut-offs: 71 097 kWh avoidable (91.2 %), 7/7 blocks alerted | 71 097 (91.2 %), 7/7; median lag 2 elevated workdays | `python -m src.pipeline.replay -i data/raw/Dataset_2025_ENERGY_AI_HACKATHON_v2.xlsx`; own re-implementation `python -m scripts.synth.replay_check -i <same>` gives the identical total | ✅ |
 | 21 | Weekly cut-offs: 67 919 (87.1 %) | identical, both implementations | add `--step 7` | ✅ |
-| 22 | 2-day response delay: 61 367 (78.7 %) | identical, both implementations | add `--response-days 2` | ✅ |
+| 22 | Offline replay, 2-**calendar**-day delay (supporting detail): 61 367 (78.7 %) | identical, both implementations | add `--response-days 2` | ✅ |
 | 23 | False alerts: 3 of 358 cut-off days | 3/358 daily, 0/52 weekly | both implementations | ✅ |
-| 24 | **True-online check** (not in the replay): baseline refit at every cut-off on past data only | **67 821 kWh (87.0 %)**, 7/7 alerted; lag 0 d for 3 blocks, 2 d for 3 blocks, 8 d for the January block (little history); the 3-day block alerts on its last day → 0 | `python -m scripts.synth.replay_online -i <same>` (≈ 5–10 min) | ✅ measured by qa |
+| 24 | **True-online check** (not in the replay): baseline refit on past data only, at the cut-off days inside each block (start … +15 d) | **67 821 kWh (87.0 %)**, 7/7 alerted; lag 0 d for 3 blocks, 2 d for 3 blocks, 8 d for the January block (little history); the 3-day block alerts on its last day → 0 | `python -m scripts.synth.replay_online -i <same>` (≈ 5–10 min) | ✅ measured by qa |
 | 25 | Slide headline "ən azı 70 %" | true-online, **2 working days**: 74.8 % (58 307 kWh ≈ 7 288 AZN), rounded down to 70 % (orchestrator decision: building works Mon–Fri). The rule "2 days, round down to 5 %" was fixed before measuring; the working-day reading was chosen **after** seeing both (it is the lower one). Not an unconditional floor: 3 working days gives 68.5 % | table below | ✅ only with the "2 working days" condition beside it |
 
 **True-online avoidable share by response delay** (main @ fab60f2; 7/7 blocks alerted in every case; waste on the
-alert day plus the delay is not counted):
+alert day plus the delay is not counted). The headline uses **working days** (the building works Mon–Fri); calendar
+days are supporting detail only.
 
-| delay | calendar days: kWh / share | working days: kWh / share |
+| delay | **working days (headline basis)**: kWh / share | calendar days (supporting): kWh / share |
 |---|---|---|
 | 0 | 67 821 / 87.0 % | 67 821 / 87.0 % |
-| 1 | 63 733 / 81.7 % | 63 151 / 81.0 % |
-| **2** | **61 367 / 78.7 %** | 58 307 / 74.8 % |
-| 3 | 60 254 / 77.3 % | 53 441 / 68.5 % |
+| 1 | 63 151 / 81.0 % | 63 733 / 81.7 % |
+| **2** | **58 307 / 74.8 %** | 61 367 / 78.7 % |
+| 3 | 53 441 / 68.5 % | 60 254 / 77.3 % |
 
-Reproduce (all delays in one run, ≈ 5–10 min):
+Reproduce (all delays, both definitions, in one run, ≈ 5–10 min):
 `python -m scripts.synth.replay_online -i data/raw/Dataset_2025_ENERGY_AI_HACKATHON_v2.xlsx --response-days 0 1 2 3`
 
-- "Days" in the headline are **calendar** days (same definition as `src.pipeline.replay --response-days`). Weekends
-  absorb part of the delay. If staff react within 2 **working** days, the figure is 74.8 % (would round down to 70 %).
-- The 2-day calendar total equals the offline replay's (61 367). Checked per block: online alerts come 1–2 days later
+- Headline: **if each alert is fixed within 2 working days, at least 70 % of the excess is avoidable** (74.8 % measured,
+  rounded down). Never quote it without the condition: 3 working days gives 68.5 %.
+- Calendar-day figures are higher because weekends absorb part of the delay; `src.pipeline.replay --response-days`
+  counts calendar days.
+- The 2-calendar-day total equals the offline replay's (61 367). Checked per block: online alerts come 1–2 days later
   for three blocks, but both first save waste on the same Monday. It is not evidence that leakage has no effect
   (87.0 % vs 91.2 % at delay 0).
 
@@ -221,5 +224,5 @@ Reproduce (all delays in one run, ≈ 5–10 min):
   The online check shares this limit.
 - **Response time is not measured** (it depends on building staff, not on data); 0-day response is the best case.
 - 7 blocks, one building, one year; recurrence of similar blocks next year is assumed, not tested.
-- Slide wording suggestion: "on 2025 data the detector would have flagged all 7 blocks early; about 75 % of the excess
-  is avoidable **if** each alert is acted on within 2 calendar days" (superseded: see row 25, 2 working days, at least 70 %).
+- Slide wording (matches `docs/SLAYD_PLANI.md`): "düzəliş 2 iş günü ərzində olarsa, artıq istehlakın ən azı 70 %-nin
+  qarşısı alınır".
