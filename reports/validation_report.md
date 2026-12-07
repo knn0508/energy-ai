@@ -158,7 +158,7 @@ the slide wording is inaccurate / needs a qualifier; ❌ = not reproducible. One
 |---|---|---|---|---|---|
 | 1 | 1,5 | Waste 77 970 kWh = 6.5 % | 77 970 kWh (Σ of the 7 non-structural rows); 6.5 % = `summary` | `r.summary['waste_kwh']`, `['waste_pct']` | ✅ |
 | 2 | 5 | 9 746 AZN/yr at 0.125 AZN/kWh | 77 970 × 0.125 = 9 746.25 | `r.summary['savings_azn_year']` | ✅ arithmetic; tariff itself is an external fact — **not verifiable by code**, Sənan to confirm |
-| 3 | 5 | Avoidable 62 524 kWh (80 %) ≈ 7 815 AZN | 62 523.9 kWh, 80.2 %, 7 815.5 AZN, using Σ kWh×(1−3/n_days) over the 7 rows | formula in plan applied to `r.findings` (`confidence != 'struktur'`) | ✅ formula reproduced; ⚠ the underlying "alert on 3rd day" assumption is **unverified** until `reports/early_warning_replay.md` lands — until then show it as an assumption, not a result |
+| 3 | 5 | Avoidable 62 524 kWh (80 %) ≈ 7 815 AZN | arithmetic reproduced (62 523.9 kWh, 80.2 %), but it rests on an assumed "alert on the 3rd day" | formula over `r.findings` (`confidence != 'struktur'`) | ⚠ **superseded** by the measured true-online figure: see rows 24–25 and §7.1 |
 | 4 | 1,5 | Structural ≤ 16 554 kWh/yr (non-workday) | 16 554 kWh, 95 non-workdays, 44 vs 37 kWh/h (+20 %) | `r.findings[confidence=='struktur']` | ✅ |
 | 5 | 1 | "7 waste blocks, all workday work-hours" | 7 official rows, all `iş saatları` | `r.findings` | ✅ |
 | 6 | 1 | "+14…+30 %" | blocks are **+15 … +29 %** (29, 25, 23, 24, 18, 16, 15) | evidence text of each row | ⚠ change to "+15…+29 %" |
@@ -177,7 +177,7 @@ the slide wording is inaccurate / needs a qualifier; ❌ = not reproducible. One
 | 19 | 3 | "3 yoxlama eyni kVt·saatı verir" (model, similar days, EDA) | see row 10 | — | ✅ |
 
 **Cannot reproduce (❌/open):** tariff category (external), "alert on the 3rd high workday" detection delay
-(pending replay), the *cause* of the short-file shortfall.
+(since measured, §7.1), the *cause* of the short-file shortfall.
 **Wording fixes required before the slides:** rows 6, 8, 11, 12, 13, 16, 18.
 
 ### 7.1 Early-warning replay (feeds slide 5), re-run independently by qa
