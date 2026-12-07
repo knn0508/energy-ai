@@ -11,6 +11,8 @@ Savings assumptions (also written into the report):
 """
 from __future__ import annotations
 
+import sys
+
 import numpy as np
 import pandas as pd
 
@@ -63,6 +65,14 @@ def build_summary(hourly: pd.DataFrame, findings: pd.DataFrame, tariff_azn_per_k
         "annualisation_uncertain": bool(np.isfinite(annual_factor) and annual_factor > annualisation_warn_factor),
         "tariff_azn_per_kwh": tariff_azn_per_kwh,
     }
+
+
+def ensure_utf8_console() -> None:
+    """Switch stdout/stderr to UTF-8. A Windows console defaults to cp1252, which cannot encode the
+    Azerbaijani letters (or →) in the report and would crash a run after the files were written."""
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
 
 
 def assumptions_text(summary: dict, tariff_source: str = "") -> list[str]:

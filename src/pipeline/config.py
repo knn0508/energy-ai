@@ -95,7 +95,7 @@ def load_config(path: str | Path | None = None, **overrides) -> PipelineConfig:
         if not p.exists():
             raise FileNotFoundError(f"Config file not found: {p}")
         try:
-            data = json.loads(p.read_text(encoding="utf-8"))
+            data = json.loads(p.read_text(encoding="utf-8-sig"))
         except json.JSONDecodeError as e:
             raise ValueError(f"Config file {p} is not valid JSON: {e}") from e
         if not isinstance(data, dict):

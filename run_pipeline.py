@@ -16,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from src import contracts as C  # noqa: E402
 from src.pipeline.config import load_config  # noqa: E402
 from src.pipeline.orchestrator import PipelineError, run  # noqa: E402
-from src.pipeline.reporting import render_report  # noqa: E402
+from src.pipeline.reporting import ensure_utf8_console, render_report  # noqa: E402
 
 
 def parse_args(argv=None) -> argparse.Namespace:
@@ -36,6 +36,7 @@ def parse_args(argv=None) -> argparse.Namespace:
 
 
 def main(argv=None) -> int:
+    ensure_utf8_console()  # before parse_args: --help contains non-cp1252 characters too
     a = parse_args(argv)
     level = logging.DEBUG if a.verbose else logging.WARNING if a.quiet else logging.INFO
     logging.basicConfig(level=level, format="%(asctime)s %(levelname)-7s %(name)s: %(message)s", datefmt="%H:%M:%S")
