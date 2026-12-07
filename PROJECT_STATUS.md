@@ -67,3 +67,4 @@ no further ml threshold tuning without a QA scenario showing gain and no regress
 | 2026-12-06 22:30 | requirements.lock, anomaly text, README lock docs, docs/SLAYD_PLANI.md (draft) | orchestrator | main full suite: 182 passed, 1 skipped (3m56s) |
 | 2026-12-06 23:10 | pipeline replay (5333ca5): Waste Watchdog validated | orchestrator | 4 replay tests pass; orchestrator re-ran weekly replay: 67 919 kWh (87.1%), median lag 2, 0 false episodes; docs/SLAYD_PLANI.md updated |
 | 2026-12-07 19:30 | pipeline cp1252 fix, qa utf-8 fix + online replay, replay report | orchestrator | Linux full: 192 passed, 1 skipped; Windows py3.13 no PYTHONUTF8: pipeline exit 0 (warm 10.8–11.1 s, first run 50 s under load), 174 fast tests pass; pushed to origin |
+| 2026-12-07 20:00 | qa true-online replay by delay | orchestrator | slide headline changed: "≈80%" -> "at least 70%" (measured 74.8%, 58 307 kWh at 2 working days) |
