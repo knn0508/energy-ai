@@ -172,12 +172,15 @@ the slide wording is inaccurate / needs a qualifier; ❌ = not reproducible. One
 | 14 | 6,7 | Short file: 3-month example 934 kWh waste, annualised 3 706 kWh ≈ 463 AZN | 934 kWh (0.38 %), factor 3.97 → 3 706 kWh, 463 AZN, `annualisation_uncertain = True`; file = `coord/handoff/dashboard/short_demo_3months.csv` | `run(<that file>).summary` | ✅ |
 | 15 | 7 | Same block 13 207 kWh in full year vs 934 in 3-month file | full year: Apr 8–May 6 block = 13 207 kWh ✅; 3-month file: only a 2-day finding 04-23..24 = 934 kWh ✅ (cause not proven; baseline absorption is the working hypothesis) | both runs above | ✅ numbers; cause = hypothesis |
 | 16 | 7 | "Hidden test: 93 % found, 90 % kWh bonus" | blind seeds, v5: 56/60 = 93.3 %, 54/60 = 90 % (§6.2) | `python -m scripts.synth.holdout ... --seeds <fresh>` | ⚠ one round only, 60 events, seed-to-seed spread ≈ ±8 points → say "about 90 %"; label as our own synthetic test (the slide already does) |
-| 17 | 7 | Lowest detected +12–17 % | detected range +13.9 … +28.2 % work-hour blocks, 3 of 10 blocks at +12.7–16.9 % missed (§6.2) | blind round | ✅ |
+| 17 | 7 | Lowest detected +12–17 % | work-hour blocks only: lowest detected +13.9 %, highest missed +16.9 %, 3 of 10 missed in +12.7–16.9 %; +12 % was never shown to be detected (§6.2) | blind round | ⚠ say "work-hour blocks of about +13–17 % may be missed" (corrects my earlier ✅) |
 | 18 | 3 | "2025 blocks lasted 6–25 workdays" | 7 official blocks: 3, 7, 11, 13, 17, 21, 25 workdays | `r.findings['n_days']` | ⚠ shortest block is 3 workdays, not 6 (the 3-day block has `orta` confidence); the 3-day alert rule gives no avoidable kWh for it |
 | 19 | 3 | "3 yoxlama eyni kVt·saatı verir" (model, similar days, EDA) | see row 10 | — | ✅ |
 
 **Cannot reproduce (❌/open):** tariff category (external), "alert on the 3rd high workday" detection delay
 (since measured, §7.1), the *cause* of the short-file shortfall.
+**Added on re-check:** row 11 also needs this: the "clean" hours are the ones the robust model itself did not exclude
+for large residuals (`clean_mask = model.train_mask_`), so 15.0 % / −2.0 % is partly self-selected and optimistic.
+
 **Wording fixes required before the slides:** rows 6, 8, 11, 12, 13, 16, 18.
 
 ### 7.1 Early-warning replay (feeds slide 5), re-run independently by qa
@@ -188,7 +191,7 @@ the slide wording is inaccurate / needs a qualifier; ❌ = not reproducible. One
 | 22 | 2-day response delay: 61 367 (78.7 %) | identical, both implementations | add `--response-days 2` | ✅ |
 | 23 | False alerts: 3 of 358 cut-off days | 3/358 daily, 0/52 weekly | both implementations | ✅ |
 | 24 | **True-online check** (not in the replay): baseline refit at every cut-off on past data only | **67 821 kWh (87.0 %)**, 7/7 alerted; lag 0 d for 3 blocks, 2 d for 3 blocks, 8 d for the January block (little history); the 3-day block alerts on its last day → 0 | `python -m scripts.synth.replay_online -i <same>` (≈ 5–10 min) | ✅ measured by qa |
-| 25 | Slide headline | **≈ 75 %** — true-online, 2-calendar-day response delay (78.7 %), rounded down to the nearest 5 % (rule fixed before measuring). The earlier "≈ 80 %" is **above** the true-online 2-day figure and must be replaced | table below | ✅ use 75 % |
+| 25 | Slide headline "ən azı 70 %" | true-online, **2 working days**: 74.8 % (58 307 kWh ≈ 7 288 AZN), rounded down to 70 % (orchestrator decision: building works Mon–Fri). The rule "2 days, round down to 5 %" was fixed before measuring; the working-day reading was chosen **after** seeing both (it is the lower one). Not an unconditional floor: 3 working days gives 68.5 % | table below | ✅ only with the "2 working days" condition beside it |
 
 **True-online avoidable share by response delay** (main @ fab60f2; 7/7 blocks alerted in every case; waste on the
 alert day plus the delay is not counted):
@@ -219,4 +222,4 @@ Reproduce (all delays in one run, ≈ 5–10 min):
 - **Response time is not measured** (it depends on building staff, not on data); 0-day response is the best case.
 - 7 blocks, one building, one year; recurrence of similar blocks next year is assumed, not tested.
 - Slide wording suggestion: "on 2025 data the detector would have flagged all 7 blocks early; about 75 % of the excess
-  is avoidable **if** each alert is acted on within 2 calendar days".
+  is avoidable **if** each alert is acted on within 2 calendar days" (superseded: see row 25, 2 working days, at least 70 %).
