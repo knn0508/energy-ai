@@ -158,7 +158,7 @@ the slide wording is inaccurate / needs a qualifier; ❌ = not reproducible. One
 |---|---|---|---|---|---|
 | 1 | 1,5 | Waste 77 970 kWh = 6.5 % | 77 970 kWh (Σ of the 7 non-structural rows); 6.5 % = `summary` | `r.summary['waste_kwh']`, `['waste_pct']` | ✅ |
 | 2 | 5 | 9 746 AZN/yr at 0.125 AZN/kWh | 77 970 × 0.125 = 9 746.25 | `r.summary['savings_azn_year']` | ✅ arithmetic; tariff itself is an external fact — **not verifiable by code**, Sənan to confirm |
-| 3 | 5 | Avoidable 62 524 kWh (80 %) ≈ 7 815 AZN | 62 523.9 kWh, 80.2 %, 7 815.5 AZN, using Σ kWh×(1−3/n_days) over the 7 rows | formula in plan applied to `r.findings` (`confidence != 'struktur'`) | ✅ formula reproduced; ⚠ the underlying "alert on 3rd day" assumption is **unverified** until `reports/early_warning_replay.md` lands — until then show it as an assumption, not a result |
+| 3 | 5 | Avoidable 62 524 kWh (80 %) ≈ 7 815 AZN | arithmetic reproduced (62 523.9 kWh, 80.2 %), but it rests on an assumed "alert on the 3rd day" | formula over `r.findings` (`confidence != 'struktur'`) | ⚠ **superseded** by the measured true-online figure: see rows 24–25 and §7.1 |
 | 4 | 1,5 | Structural ≤ 16 554 kWh/yr (non-workday) | 16 554 kWh, 95 non-workdays, 44 vs 37 kWh/h (+20 %) | `r.findings[confidence=='struktur']` | ✅ |
 | 5 | 1 | "7 waste blocks, all workday work-hours" | 7 official rows, all `iş saatları` | `r.findings` | ✅ |
 | 6 | 1 | "+14…+30 %" | blocks are **+15 … +29 %** (29, 25, 23, 24, 18, 16, 15) | evidence text of each row | ⚠ change to "+15…+29 %" |
@@ -177,7 +177,7 @@ the slide wording is inaccurate / needs a qualifier; ❌ = not reproducible. One
 | 19 | 3 | "3 yoxlama eyni kVt·saatı verir" (model, similar days, EDA) | see row 10 | — | ✅ |
 
 **Cannot reproduce (❌/open):** tariff category (external), "alert on the 3rd high workday" detection delay
-(pending replay), the *cause* of the short-file shortfall.
+(since measured, §7.1), the *cause* of the short-file shortfall.
 **Wording fixes required before the slides:** rows 6, 8, 11, 12, 13, 16, 18.
 
 ### 7.1 Early-warning replay (feeds slide 5), re-run independently by qa
@@ -188,7 +188,26 @@ the slide wording is inaccurate / needs a qualifier; ❌ = not reproducible. One
 | 22 | 2-day response delay: 61 367 (78.7 %) | identical, both implementations | add `--response-days 2` | ✅ |
 | 23 | False alerts: 3 of 358 cut-off days | 3/358 daily, 0/52 weekly | both implementations | ✅ |
 | 24 | **True-online check** (not in the replay): baseline refit at every cut-off on past data only | **67 821 kWh (87.0 %)**, 7/7 alerted; lag 0 d for 3 blocks, 2 d for 3 blocks, 8 d for the January block (little history); the 3-day block alerts on its last day → 0 | `python -m scripts.synth.replay_online -i <same>` (≈ 5–10 min) | ✅ measured by qa |
-| 25 | Slide headline "≈ 80 %" (62 524 kWh) | below both replays with next-day fix (91 % offline, 87 % online); holds only if the fix takes ≤ about 2 days | rows 3, 20, 22, 24 | ✅ as an assumption-labelled figure |
+| 25 | Slide headline | **≈ 75 %** — true-online, 2-calendar-day response delay (78.7 %), rounded down to the nearest 5 % (rule fixed before measuring). The earlier "≈ 80 %" is **above** the true-online 2-day figure and must be replaced | table below | ✅ use 75 % |
+
+**True-online avoidable share by response delay** (main @ fab60f2; 7/7 blocks alerted in every case; waste on the
+alert day plus the delay is not counted):
+
+| delay | calendar days: kWh / share | working days: kWh / share |
+|---|---|---|
+| 0 | 67 821 / 87.0 % | 67 821 / 87.0 % |
+| 1 | 63 733 / 81.7 % | 63 151 / 81.0 % |
+| **2** | **61 367 / 78.7 %** | 58 307 / 74.8 % |
+| 3 | 60 254 / 77.3 % | 53 441 / 68.5 % |
+
+Reproduce (all delays in one run, ≈ 5–10 min):
+`python -m scripts.synth.replay_online -i data/raw/Dataset_2025_ENERGY_AI_HACKATHON_v2.xlsx --response-days 0 1 2 3`
+
+- "Days" in the headline are **calendar** days (same definition as `src.pipeline.replay --response-days`). Weekends
+  absorb part of the delay. If staff react within 2 **working** days, the figure is 74.8 % (would round down to 70 %).
+- The 2-day calendar total equals the offline replay's (61 367). Checked per block: online alerts come 1–2 days later
+  for three blocks, but both first save waste on the same Monday. It is not evidence that leakage has no effect
+  (87.0 % vs 91.2 % at delay 0).
 
 **Caveats that must travel with these numbers**
 - **Leakage (measured):** the pipeline replay fits the baseline once on the whole year, so early days are judged with
@@ -199,5 +218,5 @@ the slide wording is inaccurate / needs a qualifier; ❌ = not reproducible. One
   The online check shares this limit.
 - **Response time is not measured** (it depends on building staff, not on data); 0-day response is the best case.
 - 7 blocks, one building, one year; recurrence of similar blocks next year is assumed, not tested.
-- Slide wording suggestion: "on 2025 data the detector would have flagged all 7 blocks early; about 80 % of the excess
-  is avoidable **if** each alert is acted on within ~2 days".
+- Slide wording suggestion: "on 2025 data the detector would have flagged all 7 blocks early; about 75 % of the excess
+  is avoidable **if** each alert is acted on within 2 calendar days".
