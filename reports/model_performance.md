@@ -8,8 +8,9 @@ outdoor temperature (CDH/HDH, past-only lags), occupancy; no calendar month, so 
 as "normal for March". Because the training year contains the waste, the fit is **robust**: every hour
 is predicted out-of-fold, then outlier hours and whole outlier day-segments (consumption/prediction
 ratio far above the clean level) are excluded and the model is refitted (4 rounds; 1 638 of 8 760 h
-excluded on 2025). Leave-one-month-out on clean hours: **CV(RMSE) 15.0 %, NMBE −2.0 %** (ASHRAE 14
-hourly limits 30 % / ±10 %), upper-band coverage 84.6 %; a plain fit scores 22.5 % CV(RMSE). Injected
+excluded on 2025). Leave-one-month-out on the hours the model itself did not exclude as waste (this
+selection can make the figure optimistic): **CV(RMSE) 15.0 %, NMBE −2.0 %** (ASHRAE 14 hourly limits
+30 % / ±10 %), upper-band coverage 84.6 %; on ALL hours 25.7 % / +5.5 %. On the same selected hours a plain fit scores 22.5 % CV(RMSE). Injected
 waste into the real file is recovered at **94–102 %** (+40 kWh night plateaus 2–12 weeks, +25 %
 workday blocks 3–6 weeks) versus 35–80 % for a plain fit. Limit: waste present during (almost) the
 whole file is learned as normal (0 % recovery) and must be caught by the reference checks.
@@ -18,8 +19,9 @@ whole file is learned as normal (0 % recovery) and must be caught by the referen
 əks-faktiki baza). İki LightGBM kvantil modeli (q50 – gözlənilən yük, q88 – tolerans zolağı) yüklənən
 faylın üzərində 4.9 s/ildə yenidən öyrədilir; yalnız fiziki amillər: saat, gün tipi, xarici temperatur,
 doluluq (ay xüsusiyyəti yoxdur). Öyrənmə ilinin özündə israf olduğu üçün fit robustdur: şübhəli saatlar
-və bütöv şübhəli günlər çıxarılır, model yenidən öyrədilir. Ay-ay çarpaz yoxlama (təmiz saatlar):
-**CV(RMSE) 15.0 %, NMBE −2.0 %** (ASHRAE 14 həddi 30 % / ±10 %). Real fayla süni əlavə edilmiş israfın
+və bütöv şübhəli günlər çıxarılır, model yenidən öyrədilir. Ay-ay çarpaz yoxlama (modelin özünün
+israf kimi kənarlaşdırmadığı saatlar — bu seçim nəticəni nikbin edə bilər): **CV(RMSE) 15.0 %, NMBE −2.0 %**;
+bütün saatlarda 25.7 % / +5.5 % (ASHRAE 14 həddi 30 % / ±10 %). Real fayla süni əlavə edilmiş israfın
 **94–102 %**-i bərpa olunur (adi modeldə 35–80 %). Məhdudiyyət: bütün dövr boyu davam edən israf
 "normal" sayılır — onu istinad yoxlamaları tutmalıdır.
 
@@ -82,8 +84,9 @@ Reproduce (script kept outside the repo because it reads the coord handoff file)
 with `pd.bdate_range(start, end)` of each candidate.
 
 ## Leave-one-month-out CV (12 folds; robust fit re-run on each training set)
-"Clean hours" = hours the full-data robust fit kept (7 122 h); "all hours" includes the waste,
-so its positive NMBE is the waste itself, not model bias.
+"Clean hours" = hours the full-data robust fit kept (7 122 h). The model chooses this set itself, so the
+clean-hour figures can be optimistic; quote them together with the all-hour ones. "All hours" includes the
+suspected waste, which is likely the main source of its positive NMBE (not separately proven).
 
 | variant | hours | CV(RMSE) | NMBE | MAE kWh | pinball q50 | pinball upper | upper coverage |
 |---|---|---|---|---|---|---|---|
