@@ -47,7 +47,8 @@ replay-də 2-ci gündə tutulur (465 kVt·saat).
 | 5 gün gecikmə | 55 144 | 70,7 % |
 | Həftəlik kəsim (7 gündə bir) | 67 919 | 87,1 % |
 
-Yəni "≈ 80 %" rəqəmi yalnız həyəcandan sonra **≈ 2 gün ərzində** düzəliş edilərsə qorunur; replay-nin 91 %-i
+Bu cədvəl oflayn replay-dir (gecikmə təqvim günü ilə); slayd rəqəmi üçün aşağıdakı "Slayd üçün təklif" bölməsinə baxın.
+Slayd düsturunun ≈ 80 %-i burada yalnız həyəcandan sonra **≈ 2 gün ərzində** düzəliş edilərsə qorunur; replay-nin 91 %-i
 "növbəti gün düzəlir" fərziyyəsinə söykənir və cavab müddəti ölçülməyib (bu, binadakı prosesdən asılıdır, datadan yox).
 Həftəlik yoxlama da fərziyyədən yaxşı nəticə verir.
 
@@ -75,9 +76,19 @@ Həftəlik yoxlama da fərziyyədən yaxşı nəticə verir.
 - Gələn il blokların oxşar say/uzunluqda təkrarlanması fərziyyəsi (slayd fərziyyə 3) bu yoxlamada **yoxlanmayıb**.
 
 ## Slayd üçün təklif
-"2025 datasında detektor 7 blokun 7-sini erkən tutur; hər xəbərdarlığa **≈ 2 gün ərzində** reaksiya verilərsə, artıq
-istehlakın ≈ 80 %-inin qarşısı alınır." Növbəti gün düzəlişlə: 91 % (oflayn replay), 87 % (QA-nın sızmasız yoxlaması).
-Aktual slayd mətni `docs/SLAYD_PLANI.md`-dədir.
+Bu hesabatın əvvəlki "≈ 80 %" təklifi **ləğv edilib**. Qüvvədə olan mətn `docs/SLAYD_PLANI.md`-dədir; başlıq rəqəmi:
+
+> **Düzəliş 2 iş günü ərzində olarsa, artıq istehlakın ən azı 70 %-nin qarşısı alınır.**
+
+QA-nın sızmasız (hər kəsimdə yalnız keçmiş data) ölçməsi, `reports/validation_report.md` §7.1 (mən özüm işlətməmişəm):
+
+| Reaksiya müddəti | Qarşısı alınan |
+|---|---|
+| 2 **iş** günü (başlığın əsası) | 58 307 kVt·saat (74,8 %) |
+| 2 təqvim günü | 61 367 kVt·saat (78,7 %) |
+| 3 iş günü | 53 441 kVt·saat (68,5 %) |
+
+"Ən azı 70 %" şərtsiz deyilməməlidir: 3 iş günündə 68,5 %-ə düşür. Bina B.e.–Cümə işlədiyi üçün iş günü əsas götürülüb.
 
 ## Necə təkrar etmək
 ```bash
