@@ -21,9 +21,12 @@ python run_pipeline.py --input <fayl.xlsx|csv> --output findings.xlsx
 streamlit run app.py
 ```
 - `PYTHONUTF8` artıq `run_pipeline.py` üçün mütləq deyil: skript konsolu özü UTF-8-ə keçirir (cp1252 konsolunda
-  `UnicodeEncodeError` xətası düzəldilib; Linux-da `PYTHONIOENCODING=cp1252` testi ilə yoxlanılır, düzəlişdən sonra
-  real Windows-da hələ təkrar sınanmayıb). Başqa alətlərdə (məs. `streamlit`) hərflər pozulsa:
+  `UnicodeEncodeError` xətası düzəldilib). Başqa alətlərdə (məs. `streamlit`) hərflər pozulsa:
   `$env:PYTHONUTF8 = "1"`.
+- Orkestratorun real Windows-da yoxlaması (Anaconda Python 3.13, `PYTHONUTF8` olmadan): pipeline çıxış kodu 0, eyni
+  7 tapıntı, isti icra 10,8–11,1 s, 174 sürətli test keçdi.
+- **Nümayişdən əvvəl pipeline-ı bir dəfə işə salın** — quraşdırmadan sonrakı ilk icra yavaşdır (ölçülən: 50 s, o anda
+  paralel olaraq Linux testləri də işləyirdi).
 - `activate` icra siyasətinə görə bloklanarsa: `Set-ExecutionPolicy -Scope Process RemoteSigned`.
 - 3.12 üçün paketlər wheelhouse-a daxildir, amma Windows-da yalnız 3.13 sınaqdan keçib.
 
