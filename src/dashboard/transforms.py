@@ -6,6 +6,7 @@ or anomaly internals.
 from __future__ import annotations
 
 import hashlib
+import re
 import tempfile
 from pathlib import Path
 
@@ -19,6 +20,14 @@ UPLOAD_SUFFIXES = (".xlsx", ".xlsm", ".xls", ".csv")
 
 def file_digest(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
+
+
+def newest_version(paths) -> Path | None:
+    """The path with the highest `_vN` suffix (numeric, so v10 > v9); unversioned names rank lowest."""
+    def key(p: Path):
+        m = re.search(r"_v(\d+)$", p.stem, re.IGNORECASE)
+        return (int(m.group(1)) if m else 0, p.name)
+    return max(paths, key=key, default=None)
 
 
 def ranked_findings(findings: pd.DataFrame, max_rows: int = C.MAX_FINDINGS) -> pd.DataFrame:

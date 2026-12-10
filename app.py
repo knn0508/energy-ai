@@ -18,8 +18,8 @@ from src import contracts as C
 from src.dashboard import charts
 from src.dashboard.demo_fixture import FIXTURE_ENV, make_fixture_result
 from src.dashboard.transforms import (UPLOAD_SUFFIXES, export_bytes, file_digest, finding_window,
-                                      fmt_num, merged_warnings, official_table,
-                                      ranked_findings, structural_items, waste_by)
+                                      fmt_num, merged_warnings, newest_version,
+                                      official_table, ranked_findings, structural_items, waste_by)
 from src.pipeline.config import TARIFF_SOURCE
 from src.pipeline.orchestrator import PipelineError, run
 from src.pipeline.reporting import assumptions_text
@@ -45,8 +45,8 @@ def run_cached(digest: str, suffix: str, _data: bytes):
 
 def sample_file() -> Path | None:
     raw = ROOT / "data" / "raw"
-    cands = sorted(raw.glob("Dataset*.xlsx")) or sorted(raw.glob("*.xlsx")) + sorted(raw.glob("*.csv"))
-    return cands[0] if cands else None
+    cands = list(raw.glob("Dataset*.xlsx")) or [*raw.glob("*.xlsx"), *raw.glob("*.csv")]
+    return newest_version(cands)
 
 
 # ── sidebar: input ───────────────────────────────────────────────────────────────────────────
