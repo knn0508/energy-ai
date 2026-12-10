@@ -196,7 +196,7 @@ def test_validator_detects_problems():
     d.loc[6, TEMP] = 80
     d.loc[7, OCCUPANCY] = 5000
     d = pd.concat([d, d.iloc[[10]]]).drop(index=[20, 21]).reset_index(drop=True)
-    r = validate(d)
+    r = validate(d, staff=1600)  # toy frame carries no file metadata
     assert any("negative energy" in e for e in r.errors)
     assert r.stats["duplicate_timestamps"] == 1
     assert r.stats["missing_hours"] == 2
@@ -427,3 +427,48 @@ def test_new_aliases_do_not_steal_other_columns(tmp_path):
     assert d.attrs["source_columns"][OCCUPANCY] == "Aktiv işçi sayı"
     np.testing.assert_allclose(d[ENERGY], e)
     assert (d[OCCUPANCY] == 700).all()
+
+
+# ───────────────────────── staff / area metadata (v1.1) ─────────────────────────
+def _xlsx_with_meta(tmp_path, staff_cell, occ_value=500):
+    import openpyxl
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.append(["Obyektin sahəsi (m²):", 27900, "İşçi sayı:", staff_cell])
+    ws.append([])
+    ws.append(["Tarix", "Saat", "Elektrik enerjisi sərfiyyatı (kVt·saat)", "Xarici temperatur (°C)",
+               "İşçi / istifadəçi sayı (mövcuddursa)"])
+    for d in range(3):
+        for h in range(24):
+            ws.append([f"2025-03-{d + 3:02d}", f"{h:02d}:00", 100 + h, 10.0, occ_value])
+    p = tmp_path / "m.xlsx"
+    wb.save(p)
+    return p
+
+
+def test_staff_and_area_parsed_from_metadata(tmp_path):
+    df = load_dataset(_xlsx_with_meta(tmp_path, "2400 (ştat) / növbətçi heyət (3–9 nəfər)"))
+    assert df.attrs["metadata"] == {"area_m2": 27900.0, "staff": 2400}
+    rep = validate(df, staff=1600)  # file's own value wins over the argument
+    assert rep.stats["meta_staff"] == 2400 and rep.stats["meta_area_m2"] == 27900.0
+    assert not any("occupancy > staff" in w for w in rep.warnings)
+
+
+def test_missing_staff_skips_check_without_default(tmp_path):
+    df = load_dataset(_xlsx_with_meta(tmp_path, "məlum deyil", occ_value=1700))
+    assert "staff" not in df.attrs["metadata"]
+    rep = validate(df, staff=1600)  # the caller's configured default must not leak in
+    assert not any("occupancy > staff" in w for w in rep.warnings)
+    assert "skipped" in rep.stats["staff_check"]
+
+
+def test_occupancy_above_parsed_staff_still_warns(tmp_path):
+    df = load_dataset(_xlsx_with_meta(tmp_path, "300 (ştat)", occ_value=500))
+    rep = validate(df)
+    assert any("72 hours with occupancy > staff (300)" in w for w in rep.warnings)
+
+
+@needs_raw
+def test_v2_real_file_staff_metadata(real_df):
+    assert real_df.attrs["metadata"]["staff"] == 1600
+    assert validate(real_df).warnings == []
