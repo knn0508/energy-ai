@@ -226,3 +226,26 @@ Reproduce (all delays, both definitions, in one run, ≈ 5–10 min):
 - 7 blocks, one building, one year; recurrence of similar blocks next year is assumed, not tested.
 - Slide wording (matches `docs/SLAYD_PLANI.md`): "düzəliş 2 iş günü ərzində olarsa, artıq istehlakın ən azı 70 %-nin
   qarşısı alınır".
+
+## 8. v1.1 gate: occupancy-aware non-working days (main `7cf8c6b` vs `agent/anomaly` `c4b14c5`)
+
+Fresh private seeds 300–319; aggregates only. Scripts and raw results: `coord/private_qa/v11/`
+(`gen.py`, `runner.py` once per branch, `eval.py`, `eval2.py`, `eval3.py`; run from a worktree with `PYTHONPATH=.`).
+
+| Check | main | v1.1 candidate |
+|---|---|---|
+| 2025 v2 file: waste kWh / rows / structural kWh | 77 970 / 7 / 16 554 | 77 970 / 7 / 16 554 |
+| Held-out, all event types: detected, kWh bonus | 57/60, 53/60 | 57/60, 53/60 |
+| Held-out, day-off events only: detected, kWh bonus | 30/30, 30/30 | 30/30, 30/30 |
+| Busy day off without waste: files with a false row | 8/15 | 1/15 |
+| Waste on days off, only some of them busy: detected, bonus | 5/5, 5/5 | 5/5, 5/5 |
+| Waste on days off, every busy day carries it: detected, bonus | 5/5, 3/5 | 4/5, **0/5** |
+| v3 file + injected day-off waste: detected, bonus | 10/10, 9/10 | 10/10, 9/10 |
+
+- On every v2-based input without busy days off, findings are numerically identical; only cause wording differs.
+- **Risk of v1.1:** if the only unusually busy days off are also the wasteful ones, the fitted occupancy
+  effect absorbs the waste and reported kWh drops to 5–11 % of the injected amount.
+- The one remaining false row has only 2 busy days, below the 3-day minimum needed to fit the effect.
+- Assumption in the synthetic busy days: legitimate load of 0.25 kWh per extra person-hour, derived from the
+  v2 workday / day-off difference. It is not a measured value.
+- The v3 file has no ground truth. As is, both give 25 rows: 40 838 kWh (main) and 37 907 kWh (candidate).
