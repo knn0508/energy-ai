@@ -16,7 +16,6 @@ Nümayiş günü rəqəmlər dəyişə bilər (yeni verilənlər, yeni model) �
 ## Təmiz quraşdırma (təzə `git clone` + yeni venv, 2026-12-06 ölçülüb)
 `git clone` <1 s · `python -m venv` 4 s · `pip install -r requirements.txt` 42 s (**internet lazımdır, yalnız quraşdırmada**) ·
 `streamlit run app.py` 1 s-də hazır. Nümayişdən əvvəl quraşdırmanı **internet olan yerdə** edin.
-`streamlit run app.py` 1 s-də hazır · real fayl yüklənəndən nəticəyə 7,3 s (təkrar göstəriş 0,2 s, keşdən) ·
 **Emal müddəti (v3, 2026-12-10, 20 nüvəli iş kompüteri):** ≈20 s; başqa ağır proseslər işləyəndə (yük ≈25–35) 72–90 s ölçülüb.
 Keşdən təkrar göstəriş ≈1 s. Nümayiş noutbukunda müddəti əvvəlcədən ölçün.
 
