@@ -69,6 +69,17 @@ def _evidence(ev: Event, hrs: pd.DataFrame, dp: str, occ_ref: float | None,
     return "; ".join(parts), n_hours, n_days, peak_hour
 
 
+def _occupancy_state(hrs: pd.DataFrame) -> str:
+    if C.OCCUPANCY not in hrs or not hrs[C.OCCUPANCY].notna().any():
+        return "unknown"
+    share = float(hrs["occ_busy"].mean())
+    if share == 0:
+        return "normal"
+    if share < 0.5:
+        return "mixed"
+    return "adjusted" if hrs["occ_adjusted"].any() else "busy"
+
+
 def build_events(pred_df: pd.DataFrame, cfg: dict) -> tuple[pd.DataFrame, pd.DataFrame, list[Event]]:
     h, seg = detect_segments(pred_df, cfg)
     total = float(h[C.ENERGY].sum(skipna=True))
@@ -117,7 +128,7 @@ def generate_findings(pred_df: pd.DataFrame, max_rows: int = C.MAX_FINDINGS, con
         evidence, n_hours, n_days, peak = _evidence(ev, hrs, dp_hint, occ_ref.get(dp_hint), sim)
         # daily-mean outdoor temperature of the event's dates (all 24 h) decides the HVAC regime
         temp = float(h.loc[h["date"].isin(hrs["date"].unique()), C.TEMP].mean()) if C.TEMP in h else float("nan")
-        cat = categorize(ev, temp, peak, cfg)
+        cat = categorize(ev, temp, peak, cfg, _occupancy_state(hrs))
         rows.append({
             "start_time": hrs[C.TIMESTAMP].min(),
             "end_time": hrs[C.TIMESTAMP].max() + pd.Timedelta(minutes=59),

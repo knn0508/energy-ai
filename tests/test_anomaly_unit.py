@@ -182,6 +182,7 @@ def test_holiday_inside_long_nonworkday_block_gets_tight_window():
     hol = (df[C.TIMESTAMP] >= "2025-04-14") & (df[C.TIMESTAMP] < "2025-04-19")   # Mon–Fri holiday week
     df.loc[hol, C.IS_WORKDAY] = False
     df.loc[hol, C.IS_WORK_HOUR] = False
+    df.loc[hol, C.OCCUPANCY] = 5.0       # a holiday: the building is empty
     df.loc[hol, C.BASELINE] = 40.0
     df.loc[hol, C.ENERGY] = 40.0 * (1 + 0.03 * np.random.default_rng(0).standard_normal(int(hol.sum())))
     true = inject(df, "2025-04-16", "2025-04-18", range(8, 18), 200, workday=False)
@@ -238,3 +239,39 @@ def test_night_plateau_across_weekend_is_not_allday():
     f = generate_findings(df)
     match(f, "2025-05-12", "2025-05-22", C.DP_NIGHT, true)
     assert not (f.day_part == C.DP_ALLDAY).any()
+
+
+# ── v1.1: occupancy on non-working days, season-aware wording ─────────────────────────────────
+
+def _with_people(df, dates, people, kwh_per_person):
+    """Raise occupancy (and the load it causes) on the given days."""
+    df = df.copy()
+    m = df[C.TIMESTAMP].dt.normalize().isin(pd.to_datetime(dates))
+    df.loc[m, C.ENERGY] += kwh_per_person * (people - df.loc[m, C.OCCUPANCY])
+    df.loc[m, C.OCCUPANCY] = people
+    return df
+
+
+def _days_off(df, n):
+    d = df.loc[df[C.TIMESTAMP].dt.dayofweek >= 5, C.TIMESTAMP].dt.normalize().unique()
+    return list(d[4:4 + 4 * n:4])
+
+
+def test_busy_days_off_are_not_waste():
+    base = make_pred()
+    days = _days_off(base, 6)
+    busy = _with_people(base, days, 200.0, 0.3)
+    assert (generate_findings(busy, config={"occupancy_adjust": False}).day_part == C.DP_NONWORKDAY).any()
+    f = generate_findings(busy)
+    off = f[(f.day_part == C.DP_NONWORKDAY) & (f.confidence != C.CONF_STRUCTURAL)]
+    assert off.excess_kwh.sum() < 0.15 * 0.3 * 195 * 24 * len(days)
+    assert not off.probable_cause.str.contains("bina boşdur").any()
+
+
+def test_describe_occupancy_and_season_wording():
+    from src.anomaly.domain_rules import describe
+    assert "bina boşdur" in describe(C.DP_NONWORKDAY, "cooling", None)[1]
+    for state in ("busy", "adjusted", "unknown"):
+        assert "bina boşdur" not in describe(C.DP_NONWORKDAY, "cooling", None, state)[1]
+    assert "isitmə" not in describe(C.DP_EARLY, "cooling", 6)[1]
+    assert "isitmə" in describe(C.DP_EARLY, "heating", 6)[1]

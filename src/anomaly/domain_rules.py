@@ -48,6 +48,12 @@ DEFAULT_CONFIG: dict = {
     "offhours_ref_window_days": 7,
     "offhours_min_ref_hours": 12,
     "offhours_min_rel": 0.08,
+    # ── occupancy effect on non-working days (fitted on the file's own data)
+    "occupancy_adjust": True,
+    "occ_high_mad": 5.0,       # 'busy day off' = occupancy above median + this × MAD …
+    "occ_high_rel": 1.0,       # … and above median × (1 + this)
+    "occ_min_high_hours": 12,  # fewer busy hours → no adjustment
+    "occ_min_high_days": 3,    # … or fewer distinct busy days
     # ── temperature regimes for cause wording (daily-mean outdoor °C)
     "heating_below_c": 12.0,
     "cooling_above_c": 22.0,
@@ -124,8 +130,25 @@ _OFF = {
 }
 
 
-def describe(day_part: str, regime: str, peak_hour: int | None) -> tuple[str, str, str]:
-    """(category, probable_cause, recommendation) for an event."""
+# summer / mild-weather variants of the early-morning start-up text (heating is wrong there)
+_EARLY = {
+    "cooling": f"{EQ_CHILLER} / {EQ_AHU}: soyutma-ventilyasiya sistemi iş saatından xeyli əvvəl tam gücə keçir",
+    "shoulder": f"{EQ_AHU}: ventilyasiya iş saatından xeyli əvvəl tam gücə keçir",
+}
+# days off with unusually many people: the building is NOT empty
+_BUSY_CAT = "Qeyri-iş günü artıq yükü (insan sayı yüksək)"
+_BUSY_REC = ("Qeyri-iş günü tədbir və növbə qrafikini BMS ilə uzlaşdırın: yalnız istifadə olunan "
+             "zonalarda HVAC və işıqlandırma işləsin")
+
+
+def describe(day_part: str, regime: str, peak_hour: int | None,
+             occupancy: str = "normal") -> tuple[str, str, str]:
+    """(category, probable_cause, recommendation) for an event.
+
+    `occupancy` (non-working days): "normal" (building empty), "mixed" (a minority of busy hours),
+    "adjusted" / "busy" (mostly unusually many people, effect removed / not removable) or
+    "unknown" (no occupancy data).
+    """
     if day_part == C.DP_WORK:
         cat, cause, rec = _WORK.get(regime, _WORK["shoulder"])
         if peak_hour is not None and peak_hour <= 9:
@@ -137,4 +160,19 @@ def describe(day_part: str, regime: str, peak_hour: int | None) -> tuple[str, st
             else:
                 cause += f"; artım ən çox saat {peak_hour:02d}:00-da — səhər işəsalma piki"
         return cat, cause, rec
-    return _OFF.get(day_part, _OFF[C.DP_ALLDAY])
+    cat, cause, rec = _OFF.get(day_part, _OFF[C.DP_ALLDAY])
+    if day_part == C.DP_EARLY:
+        cause = _EARLY.get(regime, cause)
+    elif day_part == C.DP_NONWORKDAY and occupancy != "normal":
+        if occupancy == "unknown":
+            cause = cause.replace(" (bina boşdur)", "")
+        elif occupancy == "mixed":
+            cause = cause.replace("(bina boşdur)",
+                                  "(günlərin çoxunda bina boşdur; ayrı-ayrı günlərdə insan sayı yüksəkdir)")
+        else:
+            note = ("insanların təsiri bazaya əlavə edilib, yalnız izah olunmayan artıq yük göstərilir"
+                    if occupancy == "adjusted" else "artıq yükün bir hissəsi insanlarla izah oluna bilər")
+            cat, rec = _BUSY_CAT, _BUSY_REC
+            cause = (f"{EQ_AHU} / {EQ_CHILLER}: qeyri-iş günündə insan sayı adidən yüksəkdir; {note} — "
+                     "HVAC və işıqlandırma istifadə olunmayan zonalarda da işləyə bilər")
+    return cat, cause, rec

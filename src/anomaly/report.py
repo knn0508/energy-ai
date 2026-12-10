@@ -114,6 +114,9 @@ def main(path: Path = DEFAULT_INPUT) -> None:
          "a constant offset; this rule cannot. A rule run covering ≥ 50 % of the period has no event edges → ONE row "
          "with confidence `struktur` (a recommendation, not an event: excluded from the official table and headline "
          "savings by the pipeline); rule runs touching it are its ragged edge.",
+         "**Occupancy on non-working days:** hours with occupancy far above the file's usual day-off level are not "
+         "'empty building' hours; the kWh per extra person is fitted on the file's own non-working days (Theil–Sen, "
+         "needs ≥ 3 busy days) and added to both references, and the cause text does not claim an empty building.",
          "9. Same day part + ≥ 50 % overlap → keep one row (model beats rule); rank by kWh; ≤ 25 non-struktur rows.",
          "", "Noise scale σ (kWh/h, typical segment): " + ", ".join(f"{s}/{d} {v}" for (s, d), v in sig.items()),
          "", f"## Findings on `{path.name}` — {len(f)} rows, Σ {f.excess_kwh.sum():,.0f} kWh "

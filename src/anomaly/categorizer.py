@@ -23,10 +23,11 @@ def confidence(ev: Event) -> str:
     return C.CONF_MEDIUM
 
 
-def categorize(ev: Event, temp_mean: float, peak_hour: int | None, cfg: dict) -> dict:
+def categorize(ev: Event, temp_mean: float, peak_hour: int | None, cfg: dict,
+               occupancy: str = "normal") -> dict:
     dp = day_part_of(ev)
     regime = temp_regime(temp_mean, cfg)
-    category, cause, rec = describe(dp, regime, peak_hour)
+    category, cause, rec = describe(dp, regime, peak_hour, occupancy)
     if ev.structural:
         category = "Struktur fərq (tövsiyə): " + category[0].lower() + category[1:]
         cause = "Daimi rejim fərqi, hadisə deyil — " + cause
