@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 import numpy as np
 import pandas as pd
 
-from src.contracts import ENERGY, IS_WORKDAY, OCCUPANCY, STAFF, TEMP, TIMESTAMP
+from src.contracts import ENERGY, IS_WORKDAY, OCCUPANCY, TEMP, TIMESTAMP
 
 TEMP_MIN_C, TEMP_MAX_C = -30.0, 50.0
 SPIKE_Z = 6.0  # robust z (MAD) above which an hourly value is reported as an extreme spike
@@ -34,7 +34,13 @@ def _fmt_ts(ts) -> str:
     return pd.Timestamp(ts).strftime("%Y-%m-%d %H:%M")
 
 
-def validate(df: pd.DataFrame, staff: int = STAFF) -> ValidationReport:
+def validate(df: pd.DataFrame, staff: int | None = None) -> ValidationReport:
+    """Validate a canonical frame.
+
+    Staff headcount for the occupancy check: a loaded file (has `df.attrs["metadata"]`) is
+    judged only by the count parsed from its own metadata block; the `staff` argument applies
+    only to hand-built frames. If the count is unknown the check is skipped (no default).
+    """
     r = ValidationReport()
     n = len(df)
     r.stats["rows"] = n
@@ -45,6 +51,12 @@ def validate(df: pd.DataFrame, staff: int = STAFF) -> ValidationReport:
         r.warnings.append(f"loader: {note}")
     if df.attrs.get("source_columns"):
         r.stats["source_columns"] = "; ".join(f"{k}←{v}" for k, v in df.attrs["source_columns"].items())
+    meta = df.attrs.get("metadata")
+    if meta is not None:
+        staff = meta.get("staff")
+    meta = meta or {}
+    for k, v in meta.items():
+        r.stats[f"meta_{k}"] = v
     ts = df[TIMESTAMP]
     e = df[ENERGY]
     r.stats["period_start"] = _fmt_ts(ts.min())
@@ -128,8 +140,10 @@ def validate(df: pd.DataFrame, staff: int = STAFF) -> ValidationReport:
     if occ.isna().all():
         r.warnings.append("occupancy column absent — occupancy features unavailable")
     else:
-        over = int((occ > staff).sum())
         r.stats["occupancy_max"] = float(occ.max())
+        over = int((occ > staff).sum()) if staff else 0
+        if not staff:
+            r.stats["staff_check"] = "skipped (staff count not found in file metadata)"
         if over:
             r.warnings.append(f"{over} hours with occupancy > staff ({staff})")
         if (occ < 0).any():

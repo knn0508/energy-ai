@@ -189,6 +189,49 @@ def _map_flag(s: pd.Series, true_vals: set, false_vals: set) -> pd.Series:
 
 
 # ───────────────────────────── public API ─────────────────────────────
+_STAFF_LABEL = re.compile(r"^(işçi|isci|əməkdaş|emekdas|staff|employees?|headcount|personnel)\b.*(say|count|number|total)?")
+_AREA_LABEL = re.compile(r"(sahə|sahe|\barea\b|floor area)")
+_FIRST_NUM = re.compile(r"\d[\d \u00a0]*(?:[.,]\d+)?")
+
+
+def _first_number(v) -> float | None:
+    """First number in a metadata value ('2400 (ştat) / ...' -> 2400); None if absent/odd."""
+    if _is_blank(v):
+        return None
+    if isinstance(v, (int, float, np.integer, np.floating)):
+        return float(v) if np.isfinite(v) and v > 0 else None
+    m = _FIRST_NUM.search(str(v))
+    if not m:
+        return None
+    txt = m.group().replace("\u00a0", "").replace(" ", "").replace(",", ".")
+    try:
+        x = float(txt)
+    except ValueError:
+        return None
+    return x if x > 0 else None
+
+
+def _parse_metadata(grid: pd.DataFrame, hrow: int) -> dict:
+    """Read staff count / floor area from the label→value cells above the header row.
+
+    Returns only what could be parsed (keys 'staff' int, 'area_m2' float); never guesses.
+    """
+    meta: dict = {}
+    for i in range(min(hrow, len(grid))):
+        cells = list(grid.iloc[i])
+        for j, c in enumerate(cells):
+            if _is_blank(c) or not isinstance(c, str):
+                continue
+            lab = normalize_label(c)
+            kind = "staff" if _STAFF_LABEL.match(lab) else "area_m2" if _AREA_LABEL.search(lab) else None
+            if kind is None or kind in meta:
+                continue
+            val = next((_first_number(v) for v in cells[j + 1:] if not _is_blank(v)), None)
+            if val is not None:
+                meta[kind] = int(round(val)) if kind == "staff" else val
+    return meta
+
+
 def load_dataset(path) -> pd.DataFrame:
     """Load a meter file into the canonical hourly frame (CANON_COLS), sorted by timestamp.
 
@@ -285,6 +328,7 @@ def load_dataset(path) -> pd.DataFrame:
     res = out[CANON_COLS].reset_index(drop=True)
     res.attrs["load_notes"] = notes
     res.attrs["source_columns"] = {k: headers[i] for k, i in mapping.items()}
+    res.attrs["metadata"] = _parse_metadata(grid, hrow)
     return res
 
 
