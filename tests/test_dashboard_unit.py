@@ -11,7 +11,7 @@ from src import contracts as C
 from src.dashboard import charts
 from src.dashboard.demo_fixture import make_fixture_result
 from src.dashboard.transforms import (export_bytes, finding_hours_mask, structural_items, file_digest, finding_window, fmt_num, heatmap_matrix,
-                                      merged_warnings, official_table, ranked_findings, waste_by)
+                                      merged_warnings, newest_version, official_table, ranked_findings, waste_by)
 
 
 APP = Path(__file__).resolve().parents[1] / "app.py"
@@ -238,3 +238,9 @@ def test_app_structural_box(monkeypatch):
     assert len(table) == 2  # the structural row is not in the official table
     k = {m.label: m.value for m in at.metric}
     assert k["Tapıntı sayı"] == "2"
+
+
+def test_newest_version_is_numeric():
+    paths = [Path(f"Dataset_x_{v}.xlsx") for v in ("v2", "v10", "v9")] + [Path("Dataset_x.xlsx")]
+    assert newest_version(paths).name == "Dataset_x_v10.xlsx"
+    assert newest_version([]) is None
