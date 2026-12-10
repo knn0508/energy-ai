@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+from scipy.stats import theilslopes
 
 from src import contracts as C
 
@@ -80,6 +81,57 @@ def offhours_rule_baseline(h: pd.DataFrame, window_days: int = 7, min_ref_hours:
         if hi - lo >= min_ref_hours:
             out.loc[idx] = float(np.median(rv[lo:hi]))
     return out
+
+
+def busy_days_off(h: pd.DataFrame, cfg: dict) -> pd.Series:
+    """Non-working-day hours with occupancy far above the file's usual non-working-day level."""
+    none = pd.Series(False, index=h.index)
+    if C.OCCUPANCY not in h:
+        return none
+    nw = (h["dp"] == C.DP_NONWORKDAY) & h[C.OCCUPANCY].notna()
+    if nw.sum() < 24:
+        return none
+    occ = h.loc[nw, C.OCCUPANCY].astype(float)
+    med = float(occ.median())
+    mad = 1.4826 * float((occ - med).abs().median())
+    none[nw] = occ > med + max(cfg["occ_high_mad"] * mad, cfg["occ_high_rel"] * max(med, 1.0))
+    return none
+
+
+def occupancy_effect(h: pd.DataFrame, ref: pd.Series, cfg: dict) -> pd.Series:
+    """kWh/h that extra people add on 'busy days off' relative to the reference `ref`.
+
+    The kWh slope per extra person (above the usual non-working-day occupancy) is fitted on the
+    file's own non-working-day hours (robust Theil–Sen of energy − ref). Returns a series that is
+    0 except on busy hours; all zeros when occupancy is missing, rarely high, or has no
+    significant positive effect.
+    """
+    zero = pd.Series(0.0, index=h.index)
+    busy = busy_days_off(h, cfg)
+    if not cfg.get("occupancy_adjust", True) or busy.sum() < cfg["occ_min_high_hours"]:
+        return zero
+    nw = (h["dp"] == C.DP_NONWORKDAY) & h[C.OCCUPANCY].notna()
+    ok = nw & valid_mask(h.assign(_b=ref), "_b")
+    if ok.sum() < 24:
+        return zero
+    med = float(h.loc[nw, C.OCCUPANCY].median())
+    x = (h.loc[ok, C.OCCUPANCY].astype(float) - med).where(busy[ok], 0.0)
+    # a slope learned from one or two busy days cannot be told apart from whatever else happened then
+    busy_days = h.loc[x.index[x > 0], "date"].nunique()
+    if (x > 0).sum() < cfg["occ_min_high_hours"] or busy_days < cfg["occ_min_high_days"]:
+        return zero
+    r = (h.loc[ok, C.ENERGY] - ref[ok]).to_numpy(float)
+    xv = x.to_numpy(float)
+    if len(xv) > 3000:   # Theil–Sen is O(n²): thin out the zero-excess hours deterministically
+        keep = np.where(xv > 0)[0]
+        rest = np.where(xv == 0)[0][:: max(1, int((xv == 0).sum() // 1500))]
+        sel = np.sort(np.concatenate([keep, rest]))
+        r, xv = r[sel], xv[sel]
+    slope, _, lo, _ = theilslopes(r, xv)
+    if not (np.isfinite(slope) and lo > 0):
+        return zero
+    zero[x.index] = slope * x
+    return zero
 
 
 def segment_table(h: pd.DataFrame, base_col: str, source: str,
@@ -153,6 +205,8 @@ def detect_segments(pred_df: pd.DataFrame, cfg: dict) -> tuple[pd.DataFrame, pd.
     if seg.empty:
         return h, seg.assign(sigma=[], z=[], rel=[], hi=[], lo=[], pos=[])
     seg = score_segments(seg, cfg)
+    h["occ_busy"] = busy_days_off(h, cfg)
+    h["occ_adjusted"] = False
     if cfg.get("offhours_rule", True):
         # reference = workday nights the model did NOT flag (an injected/real night problem must not
         # raise the reference of the neighbouring days off)
@@ -160,6 +214,16 @@ def detect_segments(pred_df: pd.DataFrame, cfg: dict) -> tuple[pd.DataFrame, pd.
         h["rule_base"] = offhours_rule_baseline(h, cfg["offhours_ref_window_days"],
                                                 cfg["offhours_min_ref_hours"], flagged)
         if h["rule_base"].notna().any():
+            # people on a day off are not waste: the occupancy slope is fitted against the
+            # occupancy-blind rule reference, then it lifts BOTH references on busy hours
+            eff = occupancy_effect(h, h["rule_base"], cfg)
+            if (eff > 0).any():
+                h["rule_base"] = h["rule_base"] + eff
+                busy = (eff > 0) & h["rule_base"].notna()
+                h["occ_adjusted"] = busy
+                h.loc[busy, C.BASELINE] = np.maximum(h.loc[busy, C.BASELINE], h.loc[busy, "rule_base"])
+                h["resid"] = (h[C.ENERGY] - h[C.BASELINE]).where(valid_mask(h, C.BASELINE))
+                seg = score_segments(segment_table(h, C.BASELINE, "model"), cfg)
             rule = segment_table(h, "rule_base", "rule", [C.DP_NONWORKDAY])
             if not rule.empty:
                 seg = pd.concat([seg, score_segments(rule, cfg)], ignore_index=True)
