@@ -142,12 +142,12 @@ _BUSY_REC = ("Qeyri-iş günü tədbir və növbə qrafikini BMS ilə uzlaşdır
 
 
 def describe(day_part: str, regime: str, peak_hour: int | None,
-             occupancy: str = "normal") -> tuple[str, str, str]:
+             occupancy: str = "normal", nights_elevated: bool = True) -> tuple[str, str, str]:
     """(category, probable_cause, recommendation) for an event.
 
     `occupancy` (non-working days): "normal" (building empty), "mixed" (a minority of busy hours),
     "adjusted" / "busy" (mostly unusually many people, effect removed / not removable) or
-    "unknown" (no occupancy data).
+    "unknown" (no occupancy data). `nights_elevated` (all-day events): only then claim 24-hour running.
     """
     if day_part == C.DP_WORK:
         cat, cause, rec = _WORK.get(regime, _WORK["shoulder"])
@@ -161,7 +161,10 @@ def describe(day_part: str, regime: str, peak_hour: int | None,
                 cause += f"; artım ən çox saat {peak_hour:02d}:00-da — səhər işəsalma piki"
         return cat, cause, rec
     cat, cause, rec = _OFF.get(day_part, _OFF[C.DP_ALLDAY])
-    if day_part == C.DP_EARLY:
+    if day_part == C.DP_ALLDAY and not nights_elevated:
+        cause = (f"{EQ_AHU} / {EQ_CHILLER}: avadanlıq uzadılmış qrafiklə işləyir (erkən işə salınma və ya gec "
+                 "söndürmə) və gündüz yükü yüksəkdir")
+    elif day_part == C.DP_EARLY:
         cause = _EARLY.get(regime, cause)
     elif day_part == C.DP_NONWORKDAY and occupancy != "normal":
         if occupancy == "unknown":

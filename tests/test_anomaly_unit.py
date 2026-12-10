@@ -287,3 +287,13 @@ def test_daytime_only_busy_day_off_is_labelled_busy():
     row = f[(f.day_part == C.DP_NONWORKDAY) & (f.start_time.dt.normalize() == day)].iloc[0]
     assert "insan sayı yüksək" in row.category
     assert "bina boşdur" not in row.probable_cause
+
+
+def test_allday_cause_claims_24h_only_when_nights_are_elevated():
+    for hours, round_the_clock in ((range(24), True), (range(6, 20), False)):
+        df = make_pred(seed=13)
+        inject(df, "2025-05-12", "2025-05-16", hours, 60)
+        f = generate_findings(df)
+        row = f[f.day_part == C.DP_ALLDAY].iloc[0]
+        assert ("24 saat" in row.probable_cause) is round_the_clock
+        assert ("gecə saatları normal" in row.evidence) is not round_the_clock
