@@ -82,6 +82,15 @@ def _occupancy_state(hrs: pd.DataFrame) -> str:
     return "adjusted" if hrs["occ_adjusted"].any() else "busy"
 
 
+def _nights_elevated(hrs: pd.DataFrame, cfg: dict) -> bool:
+    """True when the event's night hours themselves are above their reference."""
+    night = hrs[hrs[C.TIMESTAMP].dt.hour.map(C.hour_to_day_part) == C.DP_NIGHT]
+    if night.empty:
+        return False
+    excess = float(night["_r"].mean())
+    return excess > 0 and excess >= cfg["min_rel_hi"] * float(night["_ref"].mean())
+
+
 def build_events(pred_df: pd.DataFrame, cfg: dict) -> tuple[pd.DataFrame, pd.DataFrame, list[Event]]:
     h, seg = detect_segments(pred_df, cfg)
     total = float(h[C.ENERGY].sum(skipna=True))
@@ -130,7 +139,10 @@ def generate_findings(pred_df: pd.DataFrame, max_rows: int = C.MAX_FINDINGS, con
         evidence, n_hours, n_days, peak = _evidence(ev, hrs, dp_hint, occ_ref.get(dp_hint), sim)
         # daily-mean outdoor temperature of the event's dates (all 24 h) decides the HVAC regime
         temp = float(h.loc[h["date"].isin(hrs["date"].unique()), C.TEMP].mean()) if C.TEMP in h else float("nan")
-        cat = categorize(ev, temp, peak, cfg, _occupancy_state(hrs))
+        nights = _nights_elevated(hrs, cfg)
+        if dp_hint == C.DP_ALLDAY and not nights:
+            evidence += "; gecə saatları normal səviyyədə"
+        cat = categorize(ev, temp, peak, cfg, _occupancy_state(hrs), nights)
         rows.append({
             "start_time": hrs[C.TIMESTAMP].min(),
             "end_time": hrs[C.TIMESTAMP].max() + pd.Timedelta(minutes=59),
