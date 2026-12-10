@@ -72,7 +72,9 @@ def _evidence(ev: Event, hrs: pd.DataFrame, dp: str, occ_ref: float | None,
 def _occupancy_state(hrs: pd.DataFrame) -> str:
     if C.OCCUPANCY not in hrs or not hrs[C.OCCUPANCY].notna().any():
         return "unknown"
-    share = float(hrs["occ_busy"].mean())
+    # share of DAYS with busy hours: people come in the daytime only, so an hour share would call a
+    # busy day off "mostly empty"
+    share = float(hrs.groupby("date")["occ_busy"].any().mean())
     if share == 0:
         return "normal"
     if share < 0.5:

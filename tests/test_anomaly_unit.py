@@ -275,3 +275,15 @@ def test_describe_occupancy_and_season_wording():
         assert "bina boşdur" not in describe(C.DP_NONWORKDAY, "cooling", None, state)[1]
     assert "isitmə" not in describe(C.DP_EARLY, "cooling", 6)[1]
     assert "isitmə" in describe(C.DP_EARLY, "heating", 6)[1]
+
+
+def test_daytime_only_busy_day_off_is_labelled_busy():
+    df = make_pred()
+    day = _days_off(df, 1)[0]
+    m = df[C.TIMESTAMP].dt.normalize() == day
+    df.loc[m & df[C.TIMESTAMP].dt.hour.between(8, 17), C.OCCUPANCY] = 200.0
+    df.loc[m, C.ENERGY] += 60.0
+    f = generate_findings(df)
+    row = f[(f.day_part == C.DP_NONWORKDAY) & (f.start_time.dt.normalize() == day)].iloc[0]
+    assert "insan sayı yüksək" in row.category
+    assert "bina boşdur" not in row.probable_cause
